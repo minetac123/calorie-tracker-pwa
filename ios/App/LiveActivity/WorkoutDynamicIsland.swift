@@ -16,7 +16,8 @@ import WidgetKit
 @available(iOS 17.0, *)
 enum WorkoutDynamicIsland {
 
-    private static let fitGreen = Color(red: 0.42, green: 0.86, blue: 0.35)
+    private static let fitGreen = Color(red: 0.19, green: 0.82, blue: 0.35)
+    private static let iosBlue = Color(red: 0.04, green: 0.52, blue: 1.0)
 
     // MARK: - Sdílené pomocné kusy
 
@@ -76,7 +77,7 @@ enum WorkoutDynamicIsland {
             Text("\(context.state.setsDone)/\(context.state.setsTarget)")
                 .font(.system(size: 20, weight: .bold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(fitGreen)
+                .foregroundStyle(iosBlue)
         }
         .padding(.trailing, 4)
     }
@@ -144,7 +145,9 @@ enum WorkoutDynamicIsland {
                         .padding(.vertical, 4)
                 }
                 .buttonStyle(.plain)
-                .background(Color.white.opacity(0.15), in: Capsule())
+                .background(.ultraThinMaterial, in: Capsule())
+                .background(Color.white.opacity(0.08), in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5))
                 .foregroundStyle(.white)
             }
         }

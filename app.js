@@ -1543,6 +1543,7 @@ function initFoodLogSheet() {
 
   const capturePreview = document.getElementById('fls-capture-preview');
   const vfPlaceholder  = document.getElementById('fls-vf-placeholder');
+  const liveVideo      = document.getElementById('fls-live-video');
   const analyzeImg     = document.getElementById('fls-analyze-img');
 
   const choicesList    = document.getElementById('fls-choices-list');
@@ -1578,6 +1579,69 @@ function initFoodLogSheet() {
   let flsPresetCategory = null;  // přednastavená kategorie (z tlačítka u konkrétního jídla)
   let flsPickedCategory = null;  // kategorie vybraná uživatelem po skenu
   let flsPhotoTimer = null;      // timer pro časný analyzing stav (iOS photo delay)
+  let flsCameraStream = null;    // živý náhled kamery přímo v hledáčku sheetu
+  let flsCameraStarting = false;
+
+  async function startFlsCamera() {
+    if (!liveVideo || flsCameraStream || flsCameraStarting) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    flsCameraStarting = true;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: 'environment',
+          width: { ideal: 1280 },
+          height: { ideal: 960 }
+        },
+        audio: false
+      });
+      // Uživatel mohl sheet během čekání na oprávnění zavřít nebo přepnout fázi
+      if (!sheet.classList.contains('open') || stageCapture.style.display === 'none') {
+        stream.getTracks().forEach(t => t.stop());
+        return;
+      }
+      flsCameraStream = stream;
+      liveVideo.srcObject = stream;
+      liveVideo.setAttribute('playsinline', true);
+      liveVideo.muted = true;
+      await liveVideo.play().catch(() => {});
+      liveVideo.style.display = 'block';
+      vfPlaceholder.style.display = 'none';
+    } catch (_) {
+      // Pokud není kamera dostupná nebo povolená, zůstane fallback přes nativní input
+      stopFlsCamera();
+    } finally {
+      flsCameraStarting = false;
+    }
+  }
+
+  function stopFlsCamera() {
+    if (liveVideo) {
+      liveVideo.pause();
+      liveVideo.srcObject = null;
+      liveVideo.style.display = 'none';
+    }
+    if (flsCameraStream) {
+      flsCameraStream.getTracks().forEach(t => t.stop());
+      flsCameraStream = null;
+    }
+    if (!flsPhotoBase64 && vfPlaceholder) {
+      vfPlaceholder.style.display = '';
+    }
+  }
+
+  function captureFromLiveVideo() {
+    if (!liveVideo || !flsCameraStream || !liveVideo.videoWidth) return false;
+    const canvas = document.createElement('canvas');
+    canvas.width = liveVideo.videoWidth || 1280;
+    canvas.height = liveVideo.videoHeight || 960;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(liveVideo, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    stopFlsCamera();
+    handlePhoto(dataUrl);
+    return true;
+  }
 
   function openSheet(presetCategory) {
     flsPresetCategory = (typeof presetCategory === 'string' && MEALS.some(m => m.id === presetCategory))
@@ -1594,6 +1658,7 @@ function initFoodLogSheet() {
     capturePreview.style.display = 'none';
     vfPlaceholder.style.display = '';
     renderFlsFavorites();
+    startFlsCamera();
   }
 
   function renderMealPicker() {
@@ -1621,6 +1686,7 @@ function initFoodLogSheet() {
 
   function closeSheet() {
     clearTimeout(flsPhotoTimer);
+    stopFlsCamera();
     scrim.classList.remove('open');
     sheet.classList.remove('open');
     camInput.value = '';
@@ -1629,6 +1695,7 @@ function initFoodLogSheet() {
   }
 
   function showStage(name) {
+    if (name !== 'capture') stopFlsCamera();
     stageCapture.style.display   = name === 'capture'   ? 'flex' : 'none';
     stageAnalyzing.style.display = name === 'analyzing' ? 'flex' : 'none';
     stageChoices.style.display   = name === 'choices'   ? 'flex' : 'none';
@@ -1906,7 +1973,11 @@ function initFoodLogSheet() {
 
   scrim.addEventListener('click', closeSheet);
   btnClose.addEventListener('click', closeSheet);
-  shutter.addEventListener('click', () => { camInput.click(); scheduleEarlyAnalyzing(400); });
+  shutter.addEventListener('click', () => {
+    if (captureFromLiveVideo()) return;
+    camInput.click();
+    scheduleEarlyAnalyzing(400);
+  });
   btnGallery.addEventListener('click', () => { galInput.click(); scheduleEarlyAnalyzing(1200); });
   btnBarcode.addEventListener('click', () => {
     closeSheet();
@@ -1922,6 +1993,7 @@ function initFoodLogSheet() {
     capturePreview.style.display = 'none';
     vfPlaceholder.style.display = '';
     showStage('capture');
+    startFlsCamera();
   });
 
   refineBtn.addEventListener('click', refineWithAI);
@@ -1940,6 +2012,28 @@ function initNavigation() {
   const tabs = document.querySelectorAll('.nav-item');
   const screens = document.querySelectorAll('.app-screen');
   const fab = document.querySelector('.nav-fab');
+  const navContainer = document.querySelector('.nav-items-container');
+  const navPill = document.querySelector('.nav-active-pill');
+
+  // Posouvá vnitřní Liquid Glass pilulku za aktuálně aktivní záložkou
+  function syncNavPill() {
+    if (!navContainer || !navPill) return;
+    const active = navContainer.querySelector('.nav-item.active');
+    if (!active || active.offsetWidth === 0) {
+      navPill.style.opacity = '0';
+      return;
+    }
+    navPill.style.width = `${active.offsetWidth}px`;
+    navPill.style.transform = `translateX(${active.offsetLeft}px)`;
+    navPill.style.opacity = '1';
+  }
+
+  if (navContainer && navPill) {
+    const observer = new MutationObserver(() => requestAnimationFrame(syncNavPill));
+    tabs.forEach(t => observer.observe(t, { attributes: true, attributeFilter: ['class'] }));
+    window.addEventListener('resize', syncNavPill);
+    requestAnimationFrame(syncNavPill);
+  }
   
   // History screen inner tabs
   const tabHistoryMeals = document.getElementById('tab-history-meals');
@@ -2065,21 +2159,11 @@ function initNavigation() {
   });
   
   if (qaCamera) qaCamera.addEventListener('click', () => {
-    const now = new Date();
-    const hour = now.getHours();
-    let categoryId = 'Breakfast';
-    if (hour >= 5 && hour < 10) categoryId = 'Breakfast';
-    else if (hour >= 10 && hour < 12) categoryId = 'Morning snack';
-    else if (hour >= 12 && hour < 15) categoryId = 'Lunch';
-    else if (hour >= 15 && hour < 18) categoryId = 'Afternoon snack';
-    else if (hour >= 18 && hour < 22) categoryId = 'Dinner';
-    else categoryId = 'Second dinner';
-    
-    switchScreen('screen-add');
-    setWizardCategory(categoryId);
-    showWizardStep(2);
-    
-    startCustomCamera();
+    if (window.openFoodLogSheet) {
+      window.openFoodLogSheet();
+    } else {
+      startCustomCamera();
+    }
   });
   
   const qaHistory = document.getElementById('qa-history');

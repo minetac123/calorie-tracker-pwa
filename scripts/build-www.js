@@ -18,6 +18,7 @@ const ASSETS = [
   'index.html',
   'app.js',
   'styles.css',
+  'theme.css',
   'sw.js',
   'manifest.json',
   'icon.svg',

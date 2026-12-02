@@ -27,9 +27,8 @@ struct WorkoutLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: WorkoutActivityAttributes.self) { context in
             WorkoutLockScreenView(context: context)
-                // Pozadí musí mít i lock screen varianta, jinak systém prosvítá
-                // světlou podložkou a černý fitness motiv se rozbije.
-                .activityBackgroundTint(Color.black)
+                // Tmavé translucentní sklo zachová čitelnost i na světlé tapetě zamčené obrazovky.
+                .activityBackgroundTint(Color(red: 0.04, green: 0.05, blue: 0.09).opacity(0.82))
                 .activitySystemActionForegroundColor(Color.white)
         } dynamicIsland: { context in
             DynamicIsland {
@@ -52,7 +51,7 @@ struct WorkoutLiveActivity: Widget {
             } minimal: {
                 WorkoutDynamicIsland.minimal(context: context)
             }
-            .keylineTint(Color(red: 0.42, green: 0.86, blue: 0.35))
+            .keylineTint(Color(red: 0.04, green: 0.52, blue: 1.0))
         }
     }
 }
@@ -61,7 +60,13 @@ struct WorkoutLockScreenView: View {
     let context: ActivityViewContext<WorkoutActivityAttributes>
     private var state: WorkoutActivityAttributes.ContentState { context.state }
 
-    private let fitGreen = Color(red: 0.42, green: 0.86, blue: 0.35)
+    private let fitGreen = Color(red: 0.19, green: 0.82, blue: 0.35)
+    private let iosBlue = Color(red: 0.04, green: 0.52, blue: 1.0)
+    private let glassBorder = LinearGradient(
+        colors: [Color.white.opacity(0.24), Color.white.opacity(0.05)],
+        startPoint: .top,
+        endPoint: .bottom
+    )
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
@@ -76,10 +81,11 @@ struct WorkoutLockScreenView: View {
 
                 Text("\(state.setsDone)/\(state.setsTarget) sérií")
                     .font(.system(.caption, design: .rounded, weight: .bold))
-                    .foregroundStyle(fitGreen)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(fitGreen.opacity(0.18), in: Capsule())
+                    .foregroundStyle(iosBlue)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(iosBlue.opacity(0.18), in: Capsule())
+                    .overlay(Capsule().strokeBorder(iosBlue.opacity(0.45), lineWidth: 0.5))
             }
 
             // 2. ŘÁDEK: Kolik naložit / zvednout na další sérii + Minule
@@ -100,10 +106,15 @@ struct WorkoutLockScreenView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(glassBorder, lineWidth: 0.75)
+                    )
 
                     if let previousLift = state.previousLift, !previousLift.isEmpty {
                         HStack(spacing: 4) {
@@ -137,9 +148,19 @@ struct WorkoutLockScreenView: View {
             // 4. ŘÁDEK: Progress sérií
             ProgressView(value: setsProgress)
                 .progressViewStyle(.linear)
-                .tint(fitGreen)
+                .tint(iosBlue)
         }
-        .padding(14)
+        .padding(16)
+        .background(
+            ZStack {
+                LinearGradient(
+                    colors: [iosBlue.opacity(0.16), fitGreen.opacity(0.08), Color.clear],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            }
+        )
+        .environment(\.colorScheme, .dark)
     }
 
     @ViewBuilder
@@ -174,7 +195,9 @@ struct WorkoutLockScreenView: View {
                     .padding(.vertical, 8)
                 }
                 .buttonStyle(.plain)
-                .background(Color.white.opacity(0.14), in: Capsule())
+                .background(.ultraThinMaterial, in: Capsule())
+                .background(Color.white.opacity(0.08), in: Capsule())
+                .overlay(Capsule().strokeBorder(glassBorder, lineWidth: 0.75))
                 .foregroundStyle(.white)
             }
         }

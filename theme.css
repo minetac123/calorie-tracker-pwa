@@ -1,0 +1,954 @@
+/* ==========================================================================
+   FITAI — APPLE LIQUID GLASS / VISIONOS DARK DESIGN SYSTEM
+   Centralizovaný vizuální systém: obsidian pozadí s plynulými ambientními
+   orby, vrstvené translucentní skleněné materiály, čisté hairline okraje,
+   difúzní stíny a klasická iOS paleta akcentů.
+   ========================================================================== */
+
+:root {
+  /* ---- Obsidian základ & hloubka ---- */
+  --bg-app: #030408;
+  --bg-obsidian: #05060B;
+
+  /* Translucentní vrstvy přepisují původní solid proměnné napříč celou appkou */
+  --bg-card: rgba(255, 255, 255, 0.055);
+  --bg-elevated: rgba(18, 21, 32, 0.82);
+  --bg-elevated-2: rgba(255, 255, 255, 0.08);
+  --bg-elevated-3: rgba(255, 255, 255, 0.13);
+  --bg-input: rgba(255, 255, 255, 0.065);
+  --bg-2: rgba(255, 255, 255, 0.075);
+
+  /* ---- Apple Glass Materiály ---- */
+  --glass-ultra-thin: rgba(255, 255, 255, 0.042);
+  --glass-thin: rgba(255, 255, 255, 0.062);
+  --glass-regular: rgba(20, 23, 34, 0.66);
+  --glass-thick: rgba(16, 18, 28, 0.84);
+
+  --blur-sm: blur(16px) saturate(165%);
+  --blur-md: blur(24px) saturate(180%);
+  --blur-lg: blur(32px) saturate(190%);
+
+  /* ---- Jednotné hairline okraje (bez rozdílné barvy horního okraje, která dělá rohy) ---- */
+  --sep: rgba(255, 255, 255, 0.11);
+  --sep-strong: rgba(255, 255, 255, 0.18);
+  --border-glass: var(--sep-strong);
+  --border-glass-subtle: var(--sep);
+
+  /* ---- Typografie & vysoký kontrast ---- */
+  --text-1: #FFFFFF;
+  --text-2: #A1A1AA;
+  --text-3: rgba(255, 255, 255, 0.54);
+  --text-4: rgba(255, 255, 255, 0.24);
+  --text: var(--text-1);
+  --text-secondary: var(--text-2);
+  --text-muted: var(--text-3);
+
+  /* ---- Klasická iOS paleta akcentů ---- */
+  --ios-blue: #0A84FF;
+  --blue: #0A84FF;
+  --ios-indigo: #5E5CE6;
+  --ios-green: #30D158;
+  --ios-orange: #FF9F0A;
+  --ios-pink: #FF375F;
+  --ios-purple: #BF5AF2;
+  --ios-teal: #64D2FF;
+  --ios-red: #FF453A;
+
+  --brand-1: #0A84FF;
+  --brand-2: #409CFF;
+  --brand-3: #5E5CE6;
+  --brand: #0A84FF;
+  --brand-grad: linear-gradient(145deg, #359CFF 0%, #0A84FF 55%, #0066DF 100%);
+  --brand-soft: rgba(10, 132, 255, 0.18);
+  --brand-glow: rgba(10, 132, 255, 0.42);
+  --on-brand: #FFFFFF;
+
+  /* ---- Activity Rings & Makra ---- */
+  --ring-1: #FF375F;
+  --ring-1b: #FF9F0A;
+  --ring-2: #FF9F0A;
+  --ring-2b: #FFD60A;
+  --ring-3: #30D158;
+  --ring-3b: #64D2FF;
+
+  --color-protein: #30D158;
+  --color-carbs: #FF9F0A;
+  --color-fat: #64D2FF;
+  --color-water: #0A84FF;
+  --color-danger: var(--ios-red);
+  --color-primary: var(--ios-blue);
+  --color-calorie: var(--ios-pink);
+
+  /* ---- Zaoblení (continuous squircle feel) ---- */
+  --r-xl: 28px;
+  --r-lg: 22px;
+  --r-md: 16px;
+  --r-sm: 12px;
+  --r-xs: 9px;
+  --r-pill: 9999px;
+  --radius-lg: 22px;
+  --radius-md: 16px;
+  --radius-sm: 12px;
+
+  /* ---- Difúzní stíny + jemný vnitřní horní odlesk po křivce ---- */
+  --shadow-card:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.14),
+    inset 0 -0.5px 0 0 rgba(255, 255, 255, 0.03),
+    0 12px 32px -12px rgba(0, 0, 0, 0.72);
+  --shadow-pop:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
+    0 24px 64px -12px rgba(0, 0, 0, 0.85);
+  --chrome-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.2),
+    0 10px 26px -8px rgba(10, 132, 255, 0.55);
+
+  accent-color: var(--ios-blue);
+  color-scheme: dark;
+}
+
+/* ==========================================================================
+   POZADÍ & AMBIENTNÍ ORBY (bez CSS filter: blur na celém pozadí = nulový banding i švy)
+   ========================================================================== */
+html {
+  background-color: #030408;
+  height: 100%;
+}
+
+body {
+  background-color: #030408;
+  background-image: none;
+  color: var(--text-1);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(85% 55% at 15% 8%, rgba(10, 132, 255, 0.22) 0%, rgba(10, 132, 255, 0.07) 42%, transparent 74%),
+    radial-gradient(80% 52% at 88% 18%, rgba(94, 92, 230, 0.20) 0%, rgba(94, 92, 230, 0.06) 40%, transparent 72%),
+    radial-gradient(75% 48% at 50% 52%, rgba(48, 209, 88, 0.075) 0%, transparent 68%),
+    radial-gradient(85% 55% at 80% 88%, rgba(100, 210, 255, 0.11) 0%, transparent 70%),
+    linear-gradient(180deg, #070A14 0%, #04050A 55%, #020205 100%);
+  filter: none;
+}
+
+::selection {
+  background: rgba(10, 132, 255, 0.36);
+  color: #FFFFFF;
+}
+
+/* Odstranění 3D rotateX/perspective animací, které rozbíjejí backdrop-filter a ostrost písma */
+.app-screen {
+  perspective: none;
+  animation: fadeIn 0.22s var(--ease-out);
+}
+.app-screen.active > * {
+  animation: fadeUp 0.24s var(--ease-out) backwards;
+}
+.app-screen.active > *:nth-child(1) { animation-delay: 0.01s; }
+.app-screen.active > *:nth-child(2) { animation-delay: 0.03s; }
+.app-screen.active > *:nth-child(3) { animation-delay: 0.05s; }
+.app-screen.active > *:nth-child(4) { animation-delay: 0.07s; }
+.app-screen.active > *:nth-child(5) { animation-delay: 0.09s; }
+.app-screen.active > *:nth-child(n+6) { animation-delay: 0.11s; }
+
+.app-container {
+  padding-bottom: calc(var(--safe-bottom) + 114px);
+}
+
+@media (min-width: 500px) {
+  body {
+    background-color: #030408;
+  }
+  .app-container {
+    background: transparent;
+    border-left: 1px solid rgba(255, 255, 255, 0.07);
+    border-right: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow: none;
+  }
+}
+
+/* ==========================================================================
+   ZÁKLADNÍ SKLENĚNÉ KARTY & POVRCHY
+   ========================================================================== */
+.dark-card,
+.login-card,
+.quick-actions-bar,
+.macros-section,
+.meal-card,
+.dash-plan-card,
+.plan-ex-row,
+.wk-card,
+.wk-session-card,
+.ses-set,
+.history-card,
+.history-day-card,
+.weight-card,
+.extra-card {
+  background: var(--glass-thin);
+  backdrop-filter: var(--blur-md);
+  -webkit-backdrop-filter: var(--blur-md);
+  border: 1px solid var(--sep);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.glass {
+  background: var(--glass-ultra-thin);
+  backdrop-filter: var(--blur-md);
+  -webkit-backdrop-filter: var(--blur-md);
+  border: 1px solid var(--sep);
+  box-shadow: var(--shadow-card);
+}
+
+.login-card {
+  border-radius: var(--r-xl);
+  padding: 24px 20px;
+  animation: fadeUp 0.45s var(--ease-out) backwards;
+}
+
+.danger-card {
+  background: rgba(255, 69, 58, 0.08);
+  border: 1px solid rgba(255, 69, 58, 0.28);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 130, 120, 0.22),
+    0 12px 32px -12px rgba(0, 0, 0, 0.72);
+}
+
+/* ==========================================================================
+   TLAČÍTKA & INTERAKTIVNÍ PRVKY
+   ========================================================================== */
+.btn-primary {
+  background-image: var(--brand-grad);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: var(--chrome-shadow);
+}
+.btn-primary::after {
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.34) 50%, transparent);
+}
+.btn-primary .spinner {
+  border-color: rgba(255, 255, 255, 0.3);
+  border-top-color: #FFFFFF;
+}
+
+.btn-secondary {
+  background: var(--glass-thin);
+  backdrop-filter: var(--blur-sm);
+  -webkit-backdrop-filter: var(--blur-sm);
+  color: var(--text-1);
+  border: 1px solid var(--sep-strong);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.btn-secondary:active {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.btn-danger {
+  background: linear-gradient(145deg, #FF6961 0%, #FF453A 55%, #D72D22 100%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.3),
+    0 12px 28px -8px rgba(255, 69, 58, 0.52);
+}
+
+/* ==========================================================================
+   SEGMENTED CONTROL & TABS
+   ========================================================================== */
+.segmented-control,
+.plan-tabs,
+.wk-tabs {
+  background: rgba(255, 255, 255, 0.055);
+  backdrop-filter: var(--blur-sm);
+  -webkit-backdrop-filter: var(--blur-sm);
+  border: 1px solid var(--sep);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.segment-btn,
+.plan-tab,
+.wk-tab {
+  color: var(--text-2);
+}
+
+.segment-btn.active,
+.plan-tab.active,
+.wk-tab.active {
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.24),
+    0 4px 12px rgba(0, 0, 0, 0.32);
+}
+
+/* ==========================================================================
+   FORMULÁŘE & VSTUPY
+   ========================================================================== */
+.form-group input,
+.form-group select,
+.form-group textarea,
+.wk-search-input,
+.ses-set.input input {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--sep);
+  color: var(--text-1);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.28);
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus,
+.wk-search-input:focus,
+.ses-set.input input:focus {
+  border-color: rgba(10, 132, 255, 0.72);
+  background: rgba(10, 132, 255, 0.09);
+  box-shadow:
+    0 0 0 3.5px rgba(10, 132, 255, 0.22),
+    inset 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+/* ==========================================================================
+   LOGIN OBRAZOVKA
+   ========================================================================== */
+.login-logo {
+  background:
+    radial-gradient(circle at 28% 24%, rgba(255, 255, 255, 0.45), transparent 48%),
+    linear-gradient(145deg, rgba(10, 132, 255, 0.88) 0%, rgba(94, 92, 230, 0.85) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    0 24px 54px -12px rgba(10, 132, 255, 0.55);
+}
+.login-logo::after {
+  background: radial-gradient(circle, rgba(10, 132, 255, 0.4), rgba(94, 92, 230, 0.16) 55%, transparent 72%);
+}
+.login-title {
+  background: linear-gradient(180deg, #FFFFFF 35%, #C9DCFF 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* ==========================================================================
+   KALENDÁŘNÍ ŘÁDEK
+   ========================================================================== */
+.cal-circle {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.cal-circle.active-goal,
+.cal-circle.under-limit {
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.35), transparent 50%),
+    linear-gradient(150deg, #34D963 0%, #24B94D 100%);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 8px 18px -6px rgba(48, 209, 88, 0.55);
+}
+.cal-circle.over-limit {
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.35), transparent 50%),
+    linear-gradient(150deg, #FF6961 0%, #FF453A 100%);
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 8px 18px -6px rgba(255, 69, 58, 0.55);
+}
+.cal-day.selected .cal-circle {
+  box-shadow: 0 0 0 2px #030408, 0 0 0 4px var(--ios-blue), 0 0 16px rgba(10, 132, 255, 0.45);
+}
+.cal-current-label {
+  color: var(--ios-blue) !important;
+}
+.arc-fill {
+  stroke: var(--ios-blue);
+}
+
+/* ==========================================================================
+   ACTIVITY RINGS HERO — čisté skleněné pódium bez oříznutých obdélníků
+   ========================================================================== */
+.activity-rings-area {
+  background: var(--glass-ultra-thin);
+  backdrop-filter: var(--blur-md);
+  -webkit-backdrop-filter: var(--blur-md);
+  border: 1px solid var(--sep);
+  border-radius: var(--r-xl);
+  padding: 24px 16px 20px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-card);
+  position: relative;
+}
+
+/* Plynulé halo uvnitř karty bez oříznutí o okraje */
+.rings-wrapper::before {
+  background:
+    radial-gradient(circle at 38% 34%, rgba(255, 55, 95, 0.14) 0%, transparent 56%),
+    radial-gradient(circle at 66% 64%, rgba(48, 209, 88, 0.13) 0%, transparent 58%),
+    radial-gradient(circle at 50% 50%, rgba(10, 132, 255, 0.10) 0%, transparent 68%);
+  filter: none;
+  inset: 0;
+}
+
+.ring-track-1 { stroke: rgba(255, 55, 95, 0.18); }
+.ring-track-2 { stroke: rgba(255, 159, 10, 0.18); }
+.ring-track-3 { stroke: rgba(48, 209, 88, 0.18); }
+
+.rings-main-num {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  -webkit-text-fill-color: #FFFFFF;
+  color: #FFFFFF;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+
+.rings-legend {
+  margin-top: 22px;
+}
+.rings-legend-item {
+  background: rgba(255, 255, 255, 0.065);
+  border: 1px solid var(--sep);
+  backdrop-filter: var(--blur-sm);
+  -webkit-backdrop-filter: var(--blur-sm);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+/* ==========================================================================
+   QUICK ACTIONS & MAKRA
+   ========================================================================== */
+.qa-btn:active {
+  background: rgba(255, 255, 255, 0.10);
+}
+.qa-btn svg {
+  background: rgba(10, 132, 255, 0.16);
+  color: #5AC8FA;
+  border: 1px solid rgba(100, 210, 255, 0.25);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 6px 16px -4px rgba(10, 132, 255, 0.35);
+}
+.qa-btn:active svg {
+  box-shadow: 0 0 22px -2px rgba(10, 132, 255, 0.65);
+}
+
+.macros-pct,
+.dash-plan-card-badge,
+.plan-progress-pill {
+  color: #FFFFFF;
+  background: rgba(10, 132, 255, 0.22);
+  border: 1px solid rgba(64, 156, 255, 0.38);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.macro-bar-track,
+.dash-plan-bar,
+.plan-progress-bar {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+#bar-p-new {
+  background-color: var(--ios-green);
+  color: rgba(48, 209, 88, 0.72);
+}
+#bar-c-new {
+  background-color: var(--ios-orange);
+  color: rgba(255, 159, 10, 0.72);
+}
+#bar-f-new {
+  background-color: var(--ios-teal);
+  color: rgba(100, 210, 255, 0.72);
+}
+
+.dash-plan-bar-fill,
+.plan-progress-fill,
+.onb-progress-fill {
+  background: linear-gradient(90deg, var(--ios-blue), var(--ios-teal));
+  box-shadow: 0 0 12px rgba(10, 132, 255, 0.45);
+}
+
+/* ==========================================================================
+   JÍDLA, KATEGORIE & WIZARD PŘIDÁNÍ JÍDLA
+   ========================================================================== */
+.meal-card.category-header:active {
+  background: rgba(255, 255, 255, 0.10);
+  transform: scale(0.985);
+}
+.meal-icon {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+.btn-add-meal {
+  background: var(--brand-grad);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 6px 16px -4px rgba(10, 132, 255, 0.55);
+}
+
+.category-wizard-btn,
+.photo-placeholder,
+#btn-wizard-scan-barcode {
+  background: var(--glass-thin) !important;
+  backdrop-filter: var(--blur-md);
+  -webkit-backdrop-filter: var(--blur-md);
+  border: 1px solid var(--sep) !important;
+  box-shadow: var(--shadow-card);
+  color: var(--text-1);
+}
+.category-wizard-btn:active {
+  transform: scale(0.97) !important;
+  background: rgba(255, 255, 255, 0.11) !important;
+}
+
+/* ==========================================================================
+   PLOVOUCÍ iOS 26 LIQUID GLASS KAPSLOVÝ TAB BAR & SLIDING AKTIVNÍ PILULKA
+   ========================================================================== */
+.bottom-nav {
+  position: fixed;
+  bottom: calc(var(--safe-bottom) + 10px);
+  left: 14px;
+  right: 14px;
+  max-width: 406px;
+  margin: 0 auto;
+  padding: 5px 6px;
+  border-radius: 9999px;
+  background: rgba(24, 27, 40, 0.56);
+  backdrop-filter: blur(42px) saturate(210%);
+  -webkit-backdrop-filter: blur(42px) saturate(210%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.30),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.06),
+    0 18px 44px -10px rgba(0, 0, 0, 0.78);
+}
+
+.nav-items-container {
+  position: relative;
+  padding-top: 0;
+  align-items: center;
+  min-height: 52px;
+}
+
+.nav-active-pill {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  left: 0;
+  border-radius: 9999px;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.20) 0%,
+    rgba(255, 255, 255, 0.09) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 4px 14px rgba(0, 0, 0, 0.28);
+  transition:
+    transform 0.38s cubic-bezier(0.32, 1.15, 0.45, 1),
+    width 0.38s cubic-bezier(0.32, 1.15, 0.45, 1),
+    opacity 0.18s ease;
+  will-change: transform, width;
+}
+
+.nav-item {
+  position: relative;
+  z-index: 1;
+  padding: 7px 4px 6px;
+  border-radius: 9999px;
+  color: rgba(255, 255, 255, 0.74);
+  background: transparent !important;
+  box-shadow: none !important;
+  gap: 3px;
+}
+
+.nav-item svg {
+  width: 22px;
+  height: 22px;
+  transition: stroke 0.22s ease, transform 0.22s var(--spring), filter 0.22s ease;
+}
+
+.nav-item span {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: -0.1px;
+}
+
+.nav-item.active {
+  color: #409CFF;
+}
+.nav-item.active::before {
+  display: none;
+}
+.nav-item.active svg {
+  stroke: #409CFF;
+  filter: drop-shadow(0 0 8px rgba(10, 132, 255, 0.55));
+  transform: scale(1.04);
+}
+
+.nav-fab-container {
+  position: relative;
+  z-index: 1;
+  padding-bottom: 0;
+}
+.nav-fab {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 0;
+  background:
+    radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.36) 0%, transparent 50%),
+    var(--brand-grad);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 8px 20px -4px rgba(10, 132, 255, 0.65);
+}
+.nav-fab svg {
+  width: 21px;
+  height: 21px;
+  stroke: #FFFFFF;
+}
+
+/* ==========================================================================
+   MODALY, BOTTOM SHEETY, DIALOGY & TOAST
+   ========================================================================== */
+.modal-overlay {
+  background: rgba(0, 0, 0, 0.58);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  perspective: none;
+}
+
+.modal-content {
+  background: rgba(18, 21, 32, 0.86);
+  backdrop-filter: var(--blur-lg);
+  -webkit-backdrop-filter: var(--blur-lg);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-bottom: none;
+  box-shadow: var(--shadow-pop);
+  animation: sheetUpClean 0.38s var(--sheet-ease);
+}
+
+@keyframes sheetUpClean {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+
+.modal-content::before {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.modal-close,
+.fls-close-btn,
+.plan-coach-btn,
+.ses-icon-btn,
+.ses-nav-btn {
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--text-1);
+}
+
+.modal-summary-card,
+.option-card,
+.detected-item {
+  background: var(--glass-thin);
+  border: 1px solid var(--sep);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+}
+
+.option-card.active {
+  background: rgba(10, 132, 255, 0.18);
+  border-color: rgba(10, 132, 255, 0.65);
+  box-shadow: 0 0 24px -6px rgba(10, 132, 255, 0.45);
+}
+
+.toast {
+  background: rgba(18, 21, 32, 0.86);
+  backdrop-filter: var(--blur-lg);
+  -webkit-backdrop-filter: var(--blur-lg);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: var(--shadow-pop), 0 0 28px -10px rgba(10, 132, 255, 0.45);
+  transform: translateY(-24px) scale(0.96);
+}
+.toast.show {
+  transform: translateY(0) scale(1);
+}
+
+/* ==========================================================================
+   FOOD LOG BOTTOM SHEET (#fls-sheet) — opravené rohy, ostrý text & iOS spoušť
+   ========================================================================== */
+#fls-scrim {
+  background: rgba(0, 0, 0, 0.58);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+#fls-sheet {
+  background: rgba(16, 19, 29, 0.88);
+  backdrop-filter: var(--blur-lg);
+  -webkit-backdrop-filter: var(--blur-lg);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-bottom: none;
+  border-radius: 30px 30px 0 0;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
+    0 -24px 60px rgba(0, 0, 0, 0.78);
+  padding-bottom: var(--safe-bottom);
+}
+.fls-title {
+  font-weight: 700;
+  letter-spacing: -0.4px;
+}
+.fls-viewfinder {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+.fls-bracket {
+  z-index: 3;
+}
+.fls-bl-tl, .fls-bl-tr, .fls-bl-bl, .fls-bl-br {
+  border-color: var(--ios-blue);
+}
+
+/* Autentická Apple Camera spoušť místo modré koule */
+.fls-shutter-btn {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.fls-shutter-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 0 18px rgba(10, 132, 255, 0.25);
+}
+
+.fls-alt-btn,
+.fls-detected-card,
+.fls-total-card {
+  background: var(--glass-thin);
+  border: 1px solid var(--sep);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+}
+
+/* ==========================================================================
+   CUSTOM CAMERA MODAL (#custom-camera-modal) — Glass kamera místo #000/#111/#222
+   ========================================================================== */
+.custom-camera-sheet {
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 20px calc(22px + var(--safe-bottom));
+}
+.custom-camera-header {
+  width: 100%;
+  border-bottom: none;
+  padding: 12px 2px 10px;
+}
+.custom-camera-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 22px;
+  overflow: hidden;
+  margin: 4px 0 20px;
+  box-shadow: inset 0 2px 14px rgba(0, 0, 0, 0.5);
+}
+.custom-camera-frame video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.custom-camera-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+}
+#btn-camera-capture {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  border: 4px solid rgba(255, 255, 255, 0.25);
+  box-shadow:
+    0 0 0 3px rgba(10, 132, 255, 0.5),
+    0 10px 26px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  transition: transform 0.15s var(--spring);
+}
+#btn-camera-capture:active {
+  transform: scale(0.9);
+}
+
+/* ==========================================================================
+   AI COACH CHAT & ONBOARDING
+   ========================================================================== */
+.coach-bubble.user {
+  background: var(--brand-grad);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 8px 20px -8px rgba(10, 132, 255, 0.55);
+}
+.coach-bubble.assistant,
+.coach-bubble.typing {
+  background: rgba(255, 255, 255, 0.085);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: var(--text-1);
+}
+.coach-input-row,
+.onb-header,
+.onb-input-row {
+  background: rgba(16, 19, 29, 0.82);
+  backdrop-filter: var(--blur-md);
+  -webkit-backdrop-filter: var(--blur-md);
+  border-color: var(--sep);
+}
+.coach-input-row button,
+.onb-avatar {
+  background: var(--brand-grad);
+  color: #FFFFFF;
+  box-shadow: var(--chrome-shadow);
+}
+.coach-input-row button svg {
+  stroke: #FFFFFF;
+}
+
+.mem-toggle {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.mem-toggle[aria-checked="true"] {
+  background: linear-gradient(180deg, #34D963, #24B94D);
+  box-shadow: 0 0 14px rgba(48, 209, 88, 0.45);
+}
+
+.onboarding-overlay {
+  background:
+    radial-gradient(85% 55% at 15% 8%, rgba(10, 132, 255, 0.2) 0%, transparent 70%),
+    radial-gradient(80% 50% at 85% 20%, rgba(94, 92, 230, 0.18) 0%, transparent 70%),
+    #030408;
+}
+
+/* ==========================================================================
+   PLÁN, ŽIVÝ TRÉNINK & WORKOUT KATALOG
+   ========================================================================== */
+.plan-day-chip {
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid var(--sep);
+}
+.plan-day-chip.active {
+  background: var(--brand-grad);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow: 0 6px 16px -4px rgba(10, 132, 255, 0.55);
+}
+
+.dash-plan-cta {
+  background: rgba(10, 132, 255, 0.08);
+  backdrop-filter: var(--blur-sm);
+  -webkit-backdrop-filter: var(--blur-sm);
+  border: 1px dashed rgba(10, 132, 255, 0.45);
+}
+
+.ses-start-btn,
+.ses-add {
+  background: var(--brand-grad);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: var(--chrome-shadow);
+}
+
+.session-overlay,
+.session-countdown {
+  background:
+    radial-gradient(60% 45% at 20% 10%, rgba(10, 132, 255, 0.2) 0%, transparent 68%),
+    radial-gradient(55% 40% at 85% 20%, rgba(48, 209, 88, 0.14) 0%, transparent 68%),
+    #030408;
+}
+
+.ses-rest {
+  background: rgba(48, 209, 88, 0.14);
+  border-bottom: 1px solid rgba(48, 209, 88, 0.32);
+}
+.ses-rest-num {
+  color: var(--ios-green);
+}
+
+.wk-badge,
+.wk-session-badge,
+.wk-chart-btn {
+  background: rgba(255, 255, 255, 0.075);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.wk-badge.pr {
+  background: rgba(48, 209, 88, 0.18);
+  border-color: rgba(48, 209, 88, 0.4);
+  color: #6EF08E;
+}
+
+/* ==========================================================================
+   PLOVOUCÍ LIŠTA KOMBINOVÁNÍ & INLINE GLASS DIALOGY
+   ========================================================================== */
+#combine-floating-bar {
+  background: rgba(18, 21, 32, 0.82) !important;
+  backdrop-filter: var(--blur-lg) !important;
+  -webkit-backdrop-filter: var(--blur-lg) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  box-shadow: var(--shadow-pop) !important;
+  border-radius: 20px !important;
+}
+
+#tg-connected-status,
+#tg-code-box {
+  background: rgba(255, 255, 255, 0.065) !important;
+  border: 1px solid var(--sep);
+  border-radius: 14px !important;
+}
+
+#amount-edit-dialog .modal-content,
+#item-actions-sheet .modal-content,
+#leftover-source-sheet .modal-content {
+  background: rgba(18, 21, 32, 0.88) !important;
+  backdrop-filter: var(--blur-lg);
+  -webkit-backdrop-filter: var(--blur-lg);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+#amount-edit-dialog .modal-content::before {
+  display: none;
+}
+
+#btn-act-cancel {
+  background: rgba(255, 255, 255, 0.10) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}

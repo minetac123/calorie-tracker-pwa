@@ -2,6 +2,7 @@ const CACHE_NAME = 'fitai-cache-v85';
 const ASSETS = [
   '/index.html',
   '/styles.css',
+  '/theme.css',
   '/app.js',
   '/manifest.json',
   '/icon.svg'
@@ -56,7 +57,7 @@ self.addEventListener('activate', (e) => {
 
 // The app shell — always try the network first so code fixes land
 // immediately when online, and fall back to cache only when offline.
-const SHELL_PATHS = ['/', '/index.html', '/app.js', '/styles.css'];
+const SHELL_PATHS = ['/', '/index.html', '/app.js', '/styles.css', '/theme.css'];
 
 // Fetch events
 self.addEventListener('fetch', (e) => {

@@ -4,7 +4,15 @@ Tenhle soubor je pro mě (Claude) i pro tebe, kdybys pokračoval v jiném
 nástroji (Antigravity apod.) a nová session nebude mít kontext z chatu.
 Aktualizuju ho průběžně, ne jen na konci.
 
-Poslední update: **2026-10-26**, verze appky **3.1.2** (FitAI Coach MCP Server).
+Poslední update: **2026-12-02**, verze appky **3.1.2** (Apple Dark Liquid Glass UI redesign).
+
+### Novinka (2026-12-02) — Apple Dark Liquid Glass / visionOS UI Redesign
+- Vytvořen centralizovaný design systém v `theme.css` (registrován v `index.html`, `scripts/build-www.js` i `sw.js`) bez zásahu do business logiky, state managementu a data bindingů.
+- Obsidian pozadí (`#000000` → `#0A0C16`) s ambientními rozmazanými světelnými orby (`body::before` / `body::after`), vrstvené Apple Glass povrchy (`backdrop-filter: blur(...) saturate(...)`), hairline horní světelné okraje, difúzní stíny a klasická iOS paleta akcentů (`#0A84FF`, `#30D158`, `#FF9F0A`, `#FF375F`, `#64D2FF`).
+- Aplikováno napříč všemi obrazovkami, kartami, Activity Rings, makry, plovoucí Liquid Glass spodní lištou (`.bottom-nav`), Food Log bottom sheetem (`#fls-sheet`), AI Coach chatem, plánem, historií, živým tréninkem, workout katalogem i modaly.
+- Sladěna i nativní SwiftUI Live Activity a Dynamic Island (`ios/App/LiveActivity/WorkoutLiveActivity.swift`, `WorkoutDynamicIsland.swift`) na tmavý `.ultraThinMaterial` skleněný vzhled a stejnou iOS paletu.
+- Sjednocené focení jídla do `#fls-sheet`: živý náhled kamery (`#fls-live-video`) běží přímo v hledáčku `#fls-viewfinder-area` a tlačítko `Foto` na homepage (`#qa-camera`) i `+` FAB otevírají tento jediný sheet (s fallbackem na nativní input, pokud kamera není dostupná).
+- Plovoucí iOS 26 Liquid Glass tab bar (`.bottom-nav` + posuvná vnitřní pilulka `.nav-active-pill` synchronizovaná přes `MutationObserver`).
 
 ### Novinka (2026-10-26) — FitAI Coach MCP Server (Model Context Protocol)
 - Do repozitáře přidán plnohodnotný standardní **MCP Server** (mcp/server.js, mcp/client.js, mcp/tools.js, mcp/README.md) pro externí AI kouče (Claude Desktop, Cursor, IronGains i jakéhokoliv MCP klienta).
