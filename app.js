@@ -1853,23 +1853,22 @@ function initFoodLogSheet() {
     choicesRefineInput.disabled = true;
 
     try {
-      const prompt = `Uživatel vyfotil jídlo a upřesňuje, co to ve skutečnosti je: "${correction}". `
-        + `Podle fotky odhadni porci a vrať přesné položky a nutriční hodnoty jako type "text_result".`;
+      const prompt = `Uživatel vyfotil jídlo a opravuje/upřesňuje, co to ve skutečnosti je: "${correction}". `
+        + `Podle fotky a tohoto upřesnění navrhni 3 nejpravděpodobnější varianty jídla s odhadem porcí a nutričních hodnot. `
+        + `Vrať je POVINNĚ jako type "image_choices" s polem "choices" (3 možnosti).`;
       const data = await callGeminiAPI(prompt, flsPhotoBase64);
       if (data.type === 'image_choices' && data.choices && data.choices.length > 0) {
         flsChoices = data.choices;
         choicesRefineInput.value = '';
         renderChoices();
+      } else if (data.items && data.items.length > 0) {
+        // Fallback pokud AI přesto vrátí jen položky
+        flsItems = attachBaseValues(JSON.parse(JSON.stringify(data.items)));
+        choicesRefineInput.value = '';
+        renderDetectedStage();
+        showStage('detected');
       } else {
-        const newItems = data.items || [];
-        if (newItems.length === 0) {
-          showToast('AI nevrátila žádné položky.');
-        } else {
-          flsItems = attachBaseValues(JSON.parse(JSON.stringify(newItems)));
-          choicesRefineInput.value = '';
-          renderDetectedStage();
-          showStage('detected');
-        }
+        showToast('AI nevrátila žádné varianty.');
       }
     } catch (err) {
       showToast('Oprava selhala: ' + err.message);
