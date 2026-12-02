@@ -521,6 +521,77 @@
         <button class="btn btn-secondary" id="btn-save-settings">Uložit nastavení</button>
       </div>
 
+      <div class="dark-card" id="settings-homepage-card">
+        <h2>🎨 Rozložení Homepage & Vzhled</h2>
+        <p style="color:var(--text-2); font-size:13.5px; margin-top:6px; margin-bottom:14px;">
+          Přizpůsob si přehled podle sebe. Změny se projeví okamžitě.
+        </p>
+
+        <div class="settings-sub-label">Pořadí bloků na Homepage</div>
+        <div class="segmented-control" id="pref-layout-order" style="margin-bottom:16px;">
+          <button type="button" class="segment-btn active" data-layout="classic">Klasické</button>
+          <button type="button" class="segment-btn" data-layout="macros-top">Makra</button>
+          <button type="button" class="segment-btn" data-layout="plan-top">Plán</button>
+        </div>
+
+        <div class="settings-sub-label">Pozadí aplikace</div>
+        <div class="segmented-control" id="pref-theme-mode" style="margin-bottom:18px;">
+          <button type="button" class="segment-btn active" data-theme="glass">Liquid Glass</button>
+          <button type="button" class="segment-btn" data-theme="oled">Pure OLED</button>
+        </div>
+
+        <div class="settings-toggle-list">
+          <div class="mem-row settings-toggle-row">
+            <span class="mem-row-label">Kalendářní pás</span>
+            <button type="button" class="mem-toggle ui-pref-toggle" data-pref="showCalendar" role="switch" aria-checked="true">
+              <span class="mem-toggle-knob"></span>
+            </button>
+          </div>
+          <div class="mem-row settings-toggle-row">
+            <span class="mem-row-label">Denní souhrn (zbývá)</span>
+            <button type="button" class="mem-toggle ui-pref-toggle" data-pref="showBrief" role="switch" aria-checked="true">
+              <span class="mem-toggle-knob"></span>
+            </button>
+          </div>
+          <div class="mem-row settings-toggle-row">
+            <span class="mem-row-label">Rychlé akce (Kód / Foto)</span>
+            <button type="button" class="mem-toggle ui-pref-toggle" data-pref="showQuickActions" role="switch" aria-checked="true">
+              <span class="mem-toggle-knob"></span>
+            </button>
+          </div>
+          <div class="mem-row settings-toggle-row">
+            <span class="mem-row-label">Dnešní plán (trénink & jídlo)</span>
+            <button type="button" class="mem-toggle ui-pref-toggle" data-pref="showPlanCards" role="switch" aria-checked="true">
+              <span class="mem-toggle-knob"></span>
+            </button>
+          </div>
+          <div class="mem-row settings-toggle-row">
+            <span class="mem-row-label">Živiny (makra)</span>
+            <button type="button" class="mem-toggle ui-pref-toggle" data-pref="showMacros" role="switch" aria-checked="true">
+              <span class="mem-toggle-knob"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="dark-card" id="settings-behavior-card">
+        <h2>⚙️ Chování aplikace</h2>
+        <div class="settings-toggle-list" style="margin-top:12px;">
+          <div class="mem-row settings-toggle-row">
+            <span class="mem-row-label">Živá kamera při focení jídla</span>
+            <button type="button" class="mem-toggle ui-pref-toggle" data-pref="liveCamera" role="switch" aria-checked="true">
+              <span class="mem-toggle-knob"></span>
+            </button>
+          </div>
+          <div class="mem-row settings-toggle-row">
+            <span class="mem-row-label">Kompaktní seznam jídel</span>
+            <button type="button" class="mem-toggle ui-pref-toggle" data-pref="compactMeals" role="switch" aria-checked="false">
+              <span class="mem-toggle-knob"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div class="dark-card">
         <h2>👤 Účet</h2>
         <p style="color:var(--text-2); font-size:14px; margin-top:10px; margin-bottom:14px;">

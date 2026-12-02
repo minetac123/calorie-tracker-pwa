@@ -1396,7 +1396,119 @@ function renderSettings() {
   document.getElementById('input-goal-c').value = appState.goals.carbs || 220;
   document.getElementById('input-goal-f').value = appState.goals.fat || 65;
   if (typeof renderCoachMemorySettings === 'function') renderCoachMemorySettings();
+  if (typeof syncUiPrefsControls === 'function') syncUiPrefsControls();
   renderTelegramStatus();
+}
+
+// ==========================================================================
+// UI PREFERENCES & HOMEPAGE LAYOUT
+// ==========================================================================
+const UI_PREFS_KEY = 'fitai_ui_prefs_v1';
+const DEFAULT_UI_PREFS = {
+  layout: 'classic',
+  theme: 'glass',
+  showCalendar: true,
+  showBrief: true,
+  showQuickActions: true,
+  showPlanCards: true,
+  showMacros: true,
+  liveCamera: true,
+  compactMeals: false
+};
+
+function loadUiPrefs() {
+  try {
+    const raw = localStorage.getItem(UI_PREFS_KEY);
+    return Object.assign({}, DEFAULT_UI_PREFS, raw ? JSON.parse(raw) : {});
+  } catch (_) {
+    return Object.assign({}, DEFAULT_UI_PREFS);
+  }
+}
+
+function saveUiPrefs(prefs) {
+  window.fitaiUiPrefs = prefs;
+  try { localStorage.setItem(UI_PREFS_KEY, JSON.stringify(prefs)); } catch (_) {}
+}
+
+function applyUiPrefs(prefs) {
+  const p = prefs || loadUiPrefs();
+  window.fitaiUiPrefs = p;
+
+  document.body.classList.toggle('theme-oled', p.theme === 'oled');
+  document.documentElement.classList.toggle('theme-oled', p.theme === 'oled');
+  document.body.classList.toggle('compact-meals', !!p.compactMeals);
+
+  document.body.classList.remove('layout-macros-top', 'layout-plan-top');
+  if (p.layout === 'macros-top') document.body.classList.add('layout-macros-top');
+  if (p.layout === 'plan-top') document.body.classList.add('layout-plan-top');
+
+  const dash = document.getElementById('screen-dashboard');
+  if (dash) {
+    const toggleEl = (sel, show) => {
+      const el = dash.querySelector(sel);
+      if (el) el.style.display = show ? '' : 'none';
+    };
+    toggleEl('.calendar-row', p.showCalendar !== false);
+    toggleEl('.quick-actions-bar', p.showQuickActions !== false);
+    toggleEl('#dash-plan-cards', p.showPlanCards !== false);
+    toggleEl('.macros-section', p.showMacros !== false);
+    const brief = document.getElementById('daily-brief');
+    if (brief && p.showBrief === false) brief.style.display = 'none';
+  }
+}
+
+function syncUiPrefsControls() {
+  const p = loadUiPrefs();
+  document.querySelectorAll('#pref-layout-order .segment-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-layout') === p.layout);
+  });
+  document.querySelectorAll('#pref-theme-mode .segment-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-theme') === p.theme);
+  });
+  document.querySelectorAll('.ui-pref-toggle').forEach(btn => {
+    const key = btn.getAttribute('data-pref');
+    btn.setAttribute('aria-checked', p[key] !== false ? 'true' : 'false');
+  });
+}
+
+function initUiPrefs() {
+  const prefs = loadUiPrefs();
+  applyUiPrefs(prefs);
+  syncUiPrefsControls();
+
+  document.querySelectorAll('#pref-layout-order .segment-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = loadUiPrefs();
+      p.layout = btn.getAttribute('data-layout') || 'classic';
+      saveUiPrefs(p);
+      applyUiPrefs(p);
+      syncUiPrefsControls();
+      showToast('Rozložení uloženo ✓');
+    });
+  });
+
+  document.querySelectorAll('#pref-theme-mode .segment-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = loadUiPrefs();
+      p.theme = btn.getAttribute('data-theme') || 'glass';
+      saveUiPrefs(p);
+      applyUiPrefs(p);
+      syncUiPrefsControls();
+    });
+  });
+
+  document.querySelectorAll('.ui-pref-toggle').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.getAttribute('data-pref');
+      if (!key) return;
+      const p = loadUiPrefs();
+      p[key] = !(p[key] !== false);
+      saveUiPrefs(p);
+      applyUiPrefs(p);
+      syncUiPrefsControls();
+      if (key === 'showBrief' && typeof renderDashboard === 'function') renderDashboard();
+    });
+  });
 }
 
 // ==========================================================================
@@ -1585,6 +1697,7 @@ function initFoodLogSheet() {
   let flsCameraStarting = false;
 
   async function startFlsCamera() {
+    if (window.fitaiUiPrefs && window.fitaiUiPrefs.liveCamera === false) return;
     if (!liveVideo || flsCameraStream || flsCameraStarting) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
     flsCameraStarting = true;
@@ -6122,7 +6235,10 @@ function initCoachHandlers() {
 
 // Run app init
 
-window.addEventListener('DOMContentLoaded', init);
+window.addEventListener('DOMContentLoaded', () => {
+  init();
+  initUiPrefs();
+});
 
 // ==========================================================================
 // COACH PLAN LAYER — profil, tréninkový plán, jídelníček

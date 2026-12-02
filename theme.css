@@ -968,3 +968,67 @@ body::before {
   background: rgba(255, 255, 255, 0.10) !important;
   border: 1px solid rgba(255, 255, 255, 0.16);
 }
+
+/* ==========================================================================
+   NASTAVENÍ — ROZLOŽENÍ HOMEPAGE, PŘEPÍNAČE & PURE OLED REŽIM
+   ========================================================================== */
+.settings-sub-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  margin-bottom: 8px;
+}
+.settings-toggle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.settings-toggle-row {
+  padding: 2px 0;
+}
+.settings-toggle-row .mem-row-label {
+  font-size: 14.5px;
+  font-weight: 500;
+}
+
+/* Pure OLED režim bez ambientních orbů */
+body.theme-oled,
+html.theme-oled {
+  background-color: #000000 !important;
+}
+body.theme-oled::before {
+  display: none !important;
+}
+
+/* Kompaktní seznam jídel */
+body.compact-meals .meal-card.category-header {
+  padding: 10px 14px;
+}
+body.compact-meals .meal-icon {
+  width: 36px;
+  height: 36px;
+  font-size: 18px;
+}
+body.compact-meals .meal-sub-item {
+  padding: 8px 14px;
+}
+
+/* Pořadí bloků na Homepage přes CSS order (bez zásahu do DOM) */
+#screen-dashboard .calendar-row { order: 1; }
+#screen-dashboard #viewing-day-label { order: 2; }
+#screen-dashboard #daily-brief { order: 3; }
+#screen-dashboard #pending-photos { order: 4; }
+#screen-dashboard #btn-back-to-today { order: 5; }
+#screen-dashboard .activity-rings-area { order: 10; }
+#screen-dashboard .quick-actions-bar { order: 20; }
+#screen-dashboard #dash-plan-cards { order: 30; }
+#screen-dashboard #dash-miniapps { order: 35; }
+#screen-dashboard .macros-section { order: 40; }
+#screen-dashboard .menu-section { order: 50; }
+
+body.layout-macros-top #screen-dashboard .macros-section { order: 15; }
+body.layout-macros-top #screen-dashboard .quick-actions-bar { order: 25; }
+
+body.layout-plan-top #screen-dashboard #dash-plan-cards { order: 8; }
+body.layout-plan-top #screen-dashboard .macros-section { order: 25; }
+
