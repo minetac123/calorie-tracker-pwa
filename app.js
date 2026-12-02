@@ -2042,7 +2042,7 @@ function initNavigation() {
     window.addEventListener('resize', syncNavPill);
     requestAnimationFrame(syncNavPill);
 
-    // Gesturní drag / slide prstem napříč tab barem (jako nativní iOS 26 Liquid Glass tab bar)
+    // Gesturní drag / slide prstem napříč tab barem — pilulka plynule sleduje prst po pixelech
     const selectableTabs = Array.from(tabs);
 
     function getTabAtClientX(clientX) {
@@ -2053,18 +2053,27 @@ function initNavigation() {
       return null;
     }
 
-    function onTouchDragMove(e) {
-      if (!isTouchDragging) return;
-      const touch = e.touches ? e.touches[0] : e;
-      if (!touch) return;
-      const tabUnder = getTabAtClientX(touch.clientX);
-      if (tabUnder && tabUnder !== hoveredTab) {
-        hoveredTab = tabUnder;
-        syncNavPill();
-      }
+    function movePillToClientX(clientX) {
+      if (!navContainer || !navPill) return;
+      const rect = navContainer.getBoundingClientRect();
+      const pillW = navPill.offsetWidth || 72;
+      const rawX = clientX - rect.left - pillW / 2;
+      const clampedX = Math.max(0, Math.min(rect.width - pillW, rawX));
+      navPill.style.transform = `translateX(${clampedX}px)`;
+      navPill.style.opacity = '1';
     }
 
-    function onTouchDragEnd(e) {
+    function onTouchDragMove(e) {
+      if (!isTouchDragging) return;
+      if (e.cancelable) e.preventDefault();
+      const touch = e.touches ? e.touches[0] : e;
+      if (!touch) return;
+      movePillToClientX(touch.clientX);
+      const tabUnder = getTabAtClientX(touch.clientX);
+      if (tabUnder) hoveredTab = tabUnder;
+    }
+
+    function onTouchDragEnd() {
       if (!isTouchDragging) return;
       isTouchDragging = false;
       if (navBar) navBar.classList.remove('is-dragging');
@@ -2076,20 +2085,20 @@ function initNavigation() {
         const finalTab = hoveredTab;
         hoveredTab = null;
         finalTab.click();
-      } else {
-        syncNavPill();
       }
+      requestAnimationFrame(syncNavPill);
     }
 
     navContainer.addEventListener('touchstart', (e) => {
       const touch = e.touches[0];
       const tabUnder = getTabAtClientX(touch.clientX);
-      if (!tabUnder) return; // Klik na FAB nebo prázdné místo
+      if (!tabUnder) return;
       isTouchDragging = true;
       hoveredTab = tabUnder;
       if (navBar) navBar.classList.add('is-dragging');
-      syncNavPill();
-      window.addEventListener('touchmove', onTouchDragMove, { passive: true });
+      navPill.style.width = `${tabUnder.offsetWidth}px`;
+      movePillToClientX(touch.clientX);
+      window.addEventListener('touchmove', onTouchDragMove, { passive: false });
       window.addEventListener('touchend', onTouchDragEnd);
       window.addEventListener('touchcancel', onTouchDragEnd);
     }, { passive: true });

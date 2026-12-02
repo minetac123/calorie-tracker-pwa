@@ -121,6 +121,14 @@ body {
   color: var(--text-1);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+button, .btn, .nav-item, .nav-fab, .bottom-nav {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 body::before {
