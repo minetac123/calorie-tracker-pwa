@@ -2013,26 +2013,86 @@ function initNavigation() {
   const screens = document.querySelectorAll('.app-screen');
   const fab = document.querySelector('.nav-fab');
   const navContainer = document.querySelector('.nav-items-container');
+  const navBar = document.querySelector('.bottom-nav');
   const navPill = document.querySelector('.nav-active-pill');
+
+  let isTouchDragging = false;
+  let hoveredTab = null;
 
   // Posouvá vnitřní Liquid Glass pilulku za aktuálně aktivní záložkou
   function syncNavPill() {
     if (!navContainer || !navPill) return;
-    const active = navContainer.querySelector('.nav-item.active');
-    if (!active || active.offsetWidth === 0) {
+    const target = (isTouchDragging && hoveredTab)
+      ? hoveredTab
+      : navContainer.querySelector('.nav-item.active');
+    if (!target || target.offsetWidth === 0) {
       navPill.style.opacity = '0';
       return;
     }
-    navPill.style.width = `${active.offsetWidth}px`;
-    navPill.style.transform = `translateX(${active.offsetLeft}px)`;
+    navPill.style.width = `${target.offsetWidth}px`;
+    navPill.style.transform = `translateX(${target.offsetLeft}px)`;
     navPill.style.opacity = '1';
   }
 
   if (navContainer && navPill) {
-    const observer = new MutationObserver(() => requestAnimationFrame(syncNavPill));
+    const observer = new MutationObserver(() => {
+      if (!isTouchDragging) requestAnimationFrame(syncNavPill);
+    });
     tabs.forEach(t => observer.observe(t, { attributes: true, attributeFilter: ['class'] }));
     window.addEventListener('resize', syncNavPill);
     requestAnimationFrame(syncNavPill);
+
+    // Gesturní drag / slide prstem napříč tab barem (jako nativní iOS 26 Liquid Glass tab bar)
+    const selectableTabs = Array.from(tabs);
+
+    function getTabAtClientX(clientX) {
+      for (const tab of selectableTabs) {
+        const r = tab.getBoundingClientRect();
+        if (clientX >= r.left && clientX <= r.right) return tab;
+      }
+      return null;
+    }
+
+    function onTouchDragMove(e) {
+      if (!isTouchDragging) return;
+      const touch = e.touches ? e.touches[0] : e;
+      if (!touch) return;
+      const tabUnder = getTabAtClientX(touch.clientX);
+      if (tabUnder && tabUnder !== hoveredTab) {
+        hoveredTab = tabUnder;
+        syncNavPill();
+      }
+    }
+
+    function onTouchDragEnd(e) {
+      if (!isTouchDragging) return;
+      isTouchDragging = false;
+      if (navBar) navBar.classList.remove('is-dragging');
+      window.removeEventListener('touchmove', onTouchDragMove);
+      window.removeEventListener('touchend', onTouchDragEnd);
+      window.removeEventListener('touchcancel', onTouchDragEnd);
+
+      if (hoveredTab) {
+        const finalTab = hoveredTab;
+        hoveredTab = null;
+        finalTab.click();
+      } else {
+        syncNavPill();
+      }
+    }
+
+    navContainer.addEventListener('touchstart', (e) => {
+      const touch = e.touches[0];
+      const tabUnder = getTabAtClientX(touch.clientX);
+      if (!tabUnder) return; // Klik na FAB nebo prázdné místo
+      isTouchDragging = true;
+      hoveredTab = tabUnder;
+      if (navBar) navBar.classList.add('is-dragging');
+      syncNavPill();
+      window.addEventListener('touchmove', onTouchDragMove, { passive: true });
+      window.addEventListener('touchend', onTouchDragEnd);
+      window.addEventListener('touchcancel', onTouchDragEnd);
+    }, { passive: true });
   }
   
   // History screen inner tabs
