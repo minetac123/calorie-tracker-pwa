@@ -1546,11 +1546,13 @@ function initFoodLogSheet() {
   const liveVideo      = document.getElementById('fls-live-video');
   const analyzeImg     = document.getElementById('fls-analyze-img');
 
-  const choicesList    = document.getElementById('fls-choices-list');
-  const choicesThumb   = document.getElementById('fls-choices-thumb');
-  const choicesRetake  = document.getElementById('fls-choices-retake');
-  const refineInput  = document.getElementById('fls-refine-input');
-  const refineBtn    = document.getElementById('fls-refine-btn');
+  const choicesList        = document.getElementById('fls-choices-list');
+  const choicesThumb       = document.getElementById('fls-choices-thumb');
+  const choicesRetake      = document.getElementById('fls-choices-retake');
+  const choicesRefineInput = document.getElementById('fls-choices-refine-input');
+  const choicesRefineBtn   = document.getElementById('fls-choices-refine-btn');
+  const refineInput        = document.getElementById('fls-refine-input');
+  const refineBtn          = document.getElementById('fls-refine-btn');
   const mealPicker     = document.getElementById('fls-meal-picker');
   const mealPickerWrap = document.getElementById('fls-meal-picker-wrap');
 
@@ -1692,6 +1694,7 @@ function initFoodLogSheet() {
     camInput.value = '';
     galInput.value = '';
     if (refineInput) refineInput.value = '';
+    if (choicesRefineInput) choicesRefineInput.value = '';
   }
 
   function showStage(name) {
@@ -1835,6 +1838,47 @@ function initFoodLogSheet() {
       showToast('Úprava selhala: ' + err.message);
     } finally {
       setRefineLoading(false);
+    }
+  }
+
+  async function refineChoicesWithAI() {
+    if (!choicesRefineInput) return;
+    const correction = choicesRefineInput.value.trim();
+    if (!correction) { choicesRefineInput.focus(); return; }
+
+    if (choicesRefineBtn) {
+      choicesRefineBtn.disabled = true;
+      choicesRefineBtn.innerHTML = '<span class="fls-refine-spin"></span>';
+    }
+    choicesRefineInput.disabled = true;
+
+    try {
+      const prompt = `Uživatel vyfotil jídlo a upřesňuje, co to ve skutečnosti je: "${correction}". `
+        + `Podle fotky odhadni porci a vrať přesné položky a nutriční hodnoty jako type "text_result".`;
+      const data = await callGeminiAPI(prompt, flsPhotoBase64);
+      if (data.type === 'image_choices' && data.choices && data.choices.length > 0) {
+        flsChoices = data.choices;
+        choicesRefineInput.value = '';
+        renderChoices();
+      } else {
+        const newItems = data.items || [];
+        if (newItems.length === 0) {
+          showToast('AI nevrátila žádné položky.');
+        } else {
+          flsItems = attachBaseValues(JSON.parse(JSON.stringify(newItems)));
+          choicesRefineInput.value = '';
+          renderDetectedStage();
+          showStage('detected');
+        }
+      }
+    } catch (err) {
+      showToast('Oprava selhala: ' + err.message);
+    } finally {
+      choicesRefineInput.disabled = false;
+      if (choicesRefineBtn) {
+        choicesRefineBtn.disabled = false;
+        choicesRefineBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
+      }
     }
   }
 
@@ -1995,6 +2039,13 @@ function initFoodLogSheet() {
     showStage('capture');
     startFlsCamera();
   });
+
+  if (choicesRefineBtn && choicesRefineInput) {
+    choicesRefineBtn.addEventListener('click', refineChoicesWithAI);
+    choicesRefineInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); refineChoicesWithAI(); }
+    });
+  }
 
   refineBtn.addEventListener('click', refineWithAI);
   refineInput.addEventListener('keydown', e => {
