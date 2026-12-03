@@ -17,6 +17,8 @@ const OUT = path.join(ROOT, 'www');
 const ASSETS = [
   'index.html',
   'app.js',
+  'exercise-media-index.js',
+  'motion-spring.js',
   'styles.css',
   'theme.css',
   'sw.js',

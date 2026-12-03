@@ -9886,6 +9886,9 @@ function renderSession() {
   const prev = ex.sets.length ? ex.sets[ex.sets.length - 1] : (last && last.sets[ex.sets.length]) || lastTop;
   const exHistCount = getExerciseHistory(ex.name).length;
   const knownExercisesCount = getAllKnownExercises().length;
+  const gifUrl = (window.FitAIExerciseMedia && typeof window.FitAIExerciseMedia.resolve === 'function')
+    ? window.FitAIExerciseMedia.resolve(ex.name)
+    : null;
 
   body.innerHTML = `
     <div class="ses-exnav">
@@ -9895,6 +9898,10 @@ function renderSession() {
         <div class="ses-exname-s">${ex.targetSets} × ${esc(ex.targetReps)} · pauza ${ex.restSec || 90}s${lastTop ? ' · minule ' + formatSet(lastTop) : ''}</div>
       </button>
       <button class="ses-nav-btn" id="ses-next" type="button" ${s.idx >= s.exercises.length - 1 ? 'disabled' : ''}>›</button>
+    </div>
+
+    <div class="ses-gif-stage" id="ses-gif-stage" style="${gifUrl ? '' : 'display:none;'}">
+      <img class="ses-gif-img" id="ses-gif-img" src="${gifUrl ? esc(gifUrl) : ''}" alt="${esc(ex.name)}" loading="eager">
     </div>
 
     ${last && Array.isArray(last.sets) && last.sets.length ? `
@@ -9953,6 +9960,20 @@ function renderSession() {
   document.getElementById('ses-addex').addEventListener('click', () => openExerciseEditor(-1));
   const exHistBtn = document.getElementById('ses-exhist');
   if (exHistBtn) exHistBtn.addEventListener('click', () => openExerciseDetail(ex.name));
+  if (!gifUrl && window.FitAIExerciseMedia && typeof window.FitAIExerciseMedia.resolveAsync === 'function') {
+    const targetName = ex.name;
+    window.FitAIExerciseMedia.resolveAsync(targetName).then((resolved) => {
+      if (!resolved) return;
+      const cur = sessionCurrentExercise();
+      if (!cur || cur.name !== targetName) return;
+      const stage = document.getElementById('ses-gif-stage');
+      const img = document.getElementById('ses-gif-img');
+      if (stage && img) {
+        img.src = resolved;
+        stage.style.display = '';
+      }
+    });
+  }
   const add = document.getElementById('ses-add');
   if (add) add.addEventListener('click', logSessionSet);
 

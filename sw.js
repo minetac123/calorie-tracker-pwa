@@ -3,6 +3,8 @@ const ASSETS = [
   '/index.html',
   '/styles.css',
   '/theme.css',
+  '/exercise-media-index.js',
+  '/motion-spring.js',
   '/app.js',
   '/manifest.json',
   '/icon.svg'
@@ -57,7 +59,7 @@ self.addEventListener('activate', (e) => {
 
 // The app shell — always try the network first so code fixes land
 // immediately when online, and fall back to cache only when offline.
-const SHELL_PATHS = ['/', '/index.html', '/app.js', '/styles.css', '/theme.css'];
+const SHELL_PATHS = ['/', '/index.html', '/app.js', '/exercise-media-index.js', '/motion-spring.js', '/styles.css', '/theme.css'];
 
 // Fetch events
 self.addEventListener('fetch', (e) => {
