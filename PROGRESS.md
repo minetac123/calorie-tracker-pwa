@@ -4,15 +4,21 @@ Tenhle soubor je pro mě (Claude) i pro tebe, kdybys pokračoval v jiném
 nástroji (Antigravity apod.) a nová session nebude mít kontext z chatu.
 Aktualizuju ho průběžně, ne jen na konci.
 
-Poslední update: **2026-12-02**, verze appky **3.1.2** (Apple Dark Liquid Glass UI redesign).
+Poslední update: **2026-12-03**, verze appky **3.1.2** (Monochrome Glass L01 + native iOS 26 UnionTabView + b3ll/Motion springs + exercise GIFs).
 
-### Novinka (2026-12-02) — Apple Dark Liquid Glass / visionOS UI Redesign
-- Vytvořen centralizovaný design systém v `theme.css` (registrován v `index.html`, `scripts/build-www.js` i `sw.js`) bez zásahu do business logiky, state managementu a data bindingů.
-- Obsidian pozadí (`#000000` → `#0A0C16`) s ambientními rozmazanými světelnými orby (`body::before` / `body::after`), vrstvené Apple Glass povrchy (`backdrop-filter: blur(...) saturate(...)`), hairline horní světelné okraje, difúzní stíny a klasická iOS paleta akcentů (`#0A84FF`, `#30D158`, `#FF9F0A`, `#FF375F`, `#64D2FF`).
-- Aplikováno napříč všemi obrazovkami, kartami, Activity Rings, makry, plovoucí Liquid Glass spodní lištou (`.bottom-nav`), Food Log bottom sheetem (`#fls-sheet`), AI Coach chatem, plánem, historií, živým tréninkem, workout katalogem i modaly.
-- Sladěna i nativní SwiftUI Live Activity a Dynamic Island (`ios/App/LiveActivity/WorkoutLiveActivity.swift`, `WorkoutDynamicIsland.swift`) na tmavý `.ultraThinMaterial` skleněný vzhled a stejnou iOS paletu.
-- Sjednocené focení jídla do `#fls-sheet`: živý náhled kamery (`#fls-live-video`) běží přímo v hledáčku `#fls-viewfinder-area` a tlačítko `Foto` na homepage (`#qa-camera`) i `+` FAB otevírají tento jediný sheet (s fallbackem na nativní input, pokud kamera není dostupná).
-- Plovoucí iOS 26 Liquid Glass tab bar (`.bottom-nav` + posuvná vnitřní pilulka `.nav-active-pill` synchronizovaná přes `MutationObserver`).
+### Novinka (2026-12-03) — Monochrome Glass L01 + Nativní iOS 26 UnionTabView + b3ll/Motion Springs + Auto Exercise GIFs
+- **#04 Monochrome Glass (L01 Classic Centered Hero)**: kompletní redesign UI v `theme.css` — čisté tmavé plátno `#050507` bez barevných orbů, bezbarvé matné sklo (`backdrop-filter: blur(22px)`) s ostrou 1px světelnou hranou nahoře. Mega minimalistická tlačítka bez gradientů a odlesků (bílé pilulky pro primární akce, matné sklo pro sekundární).
+- **Nativní iOS 26 `UnionTabView` tab bar** (`ios/App/App/NativeTabBarController.swift`, `NativeTabBarPlugin.swift`, `NativeTabBarPlugin.m`, `SceneDelegate.swift`):
+  - Capacitor WebView běží pod nativním SwiftUI overlayem s plovoucí skleněnou lištou (`Přehled`, `Plán`, `Kouč`, `Více`) a kruhovým tlačítkem `+`.
+  - Na iOS 26+ pravý nativní `.glassEffect(.regular.interactive())`, na starším iOS čistý `.ultraThinMaterial` fallback.
+  - Tažení prstem s plynulým přesouváním indikátoru a haptikou (`UISelectionFeedbackGenerator`).
+  - Automatické skrývání na loginu, při focení jídla, v AI Kouči i v živém tréninku.
+- **Pružinový engine b3ll/Motion** (`motion-spring.js`):
+  - 60/120Hz fyzikální pružiny (stiffness 520, damping 28, zachování rychlosti a přerušitelnost) na všech tlačítkách, kartách jídel i sériích tréninku.
+- **Automatické párování animovaných GIFů cviků** (`exercise-media-index.js` + `app.js`):
+  - Zkomprimovaný index všech 1 324 cviků z `hasaneyldrm/exercises-dataset` (80 KB) + český fitness slovník + fuzzy matcher + asynchronní Gemini AI fallback s ukládáním do cache.
+  - Odstranění bílého pozadí GIFů přímo přes CSS (`invert(1) hue-rotate(180deg) + mix-blend-mode: screen`).
+- Build proběhl úspěšně v GitHub Actions (`#47115974046`, commit `090a918`) a vydal `.ipa` do Release `v3.1.2`.
 
 ### Novinka (2026-10-26) — FitAI Coach MCP Server (Model Context Protocol)
 - Do repozitáře přidán plnohodnotný standardní **MCP Server** (mcp/server.js, mcp/client.js, mcp/tools.js, mcp/README.md) pro externí AI kouče (Claude Desktop, Cursor, IronGains i jakéhokoliv MCP klienta).
