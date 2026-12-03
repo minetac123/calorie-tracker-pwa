@@ -63,6 +63,8 @@
     '.ses-add',
     '.ses-nav-btn',
     '.ses-icon-btn',
+    '.wk-ex-head',
+    '.wk-set-done',
     '.fls-alt-btn',
     '.fls-shutter',
     '.segment-btn',
@@ -123,9 +125,11 @@
       const addActive = document.getElementById('screen-add')?.classList.contains('active');
       const flsOpen = document.getElementById('fls-sheet')?.classList.contains('open');
       const coachOpen = document.getElementById('coach-modal')?.classList.contains('open');
-      const sesOpen = document.getElementById('workout-session')?.classList.contains('open');
+      const sesEl = document.getElementById('session-overlay') || document.getElementById('workout-session');
+      const sesOpen = !!(sesEl && (sesEl.classList.contains('active') || sesEl.classList.contains('open')));
 
       const shouldShow = !loginActive && !addActive && !flsOpen && !coachOpen && !sesOpen;
+      document.body.classList.toggle('session-active', sesOpen);
       if (shouldShow !== lastVisible) {
         lastVisible = shouldShow;
         plugin.setVisible({ visible: shouldShow }).catch(() => {});

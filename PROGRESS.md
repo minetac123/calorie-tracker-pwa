@@ -17,8 +17,10 @@ Poslední update: **2026-12-03**, verze appky **3.1.2** (Monochrome Glass L01 + 
   - 60/120Hz fyzikální pružiny (stiffness 520, damping 28, zachování rychlosti a přerušitelnost) na všech tlačítkách, kartách jídel i sériích tréninku.
 - **Automatické párování animovaných GIFů cviků** (`exercise-media-index.js` + `app.js`):
   - Zkomprimovaný index všech 1 324 cviků z `hasaneyldrm/exercises-dataset` (80 KB) + český fitness slovník + fuzzy matcher + asynchronní Gemini AI fallback s ukládáním do cache.
-  - Odstranění bílého pozadí GIFů přímo přes CSS (`invert(1) hue-rotate(180deg) + mix-blend-mode: screen`).
-- Build proběhl úspěšně v GitHub Actions (`#47115974046`, commit `090a918`) a vydal `.ipa` do Release `v3.1.2`.
+  - Real-time vyklíčování bílého pozadí do 100% alfa průhlednosti na `<canvas>` (`FitAIExerciseMedia.renderKeyedCanvas`), takže za cvičencem prosvítá přímo skleněná karta bez černého obdélníku.
+- **W01 Exact Sketch Glass Workout Screen** (`app.js`, `theme.css`, `motion-spring.js`):
+  - Opraven horní `safe-area-inset-top` (tlačítka `+`, čas `15:09` a `✕` už neleží přes systémové hodiny ani baterii) a skrytí nativního `UnionTabView` při aktivním `#session-overlay`.
+  - Dvě skleněná pole nahoře (`[Průhledný cvik ve skle]` + `[Název cviku & 👑 Best PR]`) a pod nimi přetahovatelný akordeon cviků s `≡` (drag & reorder) a rozbalenými pilulkami sérií (`1.`, `2.`, `3.`).
 
 ### Novinka (2026-10-26) — FitAI Coach MCP Server (Model Context Protocol)
 - Do repozitáře přidán plnohodnotný standardní **MCP Server** (mcp/server.js, mcp/client.js, mcp/tools.js, mcp/README.md) pro externí AI kouče (Claude Desktop, Cursor, IronGains i jakéhokoliv MCP klienta).

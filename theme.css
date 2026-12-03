@@ -68,8 +68,9 @@ input, textarea, [contenteditable="true"], .coach-bubble, .ses-chat-bubble {
   z-index: 1;
 }
 
-/* Nativní iOS 26 UnionTabView nahrazuje HTML bottom-nav */
-body.native-tab-bar .bottom-nav {
+/* Nativní iOS 26 UnionTabView nebo aktivní trénink skryje HTML bottom-nav */
+body.native-tab-bar .bottom-nav,
+body.session-active .bottom-nav {
   display: none !important;
 }
 body.native-tab-bar .app-screen {
@@ -304,102 +305,337 @@ body.native-tab-bar .app-screen {
 }
 
 /* ==========================================================================
-   L01 WORKOUT SESSION + ANIMOVANÝ EXERCISE GIF (DARK BLEND)
+   W01 EXACT SKETCH GLASS — WORKOUT SCREEN
    ========================================================================== */
+#session-overlay,
 #workout-session {
   background:
-    radial-gradient(circle at 50% -10%, rgba(255, 255, 255, 0.09), transparent 52%),
+    radial-gradient(circle at 50% -10%, rgba(255, 255, 255, 0.095), transparent 52%),
     #050507 !important;
 }
 
-.ses-top {
-  background: var(--bg-card) !important;
-  border: 1px solid var(--glass-border) !important;
-  box-shadow: var(--glass-spec) !important;
-  border-radius: 22px !important;
-  padding: 12px 14px !important;
+#session-view {
+  padding-top: max(16px, calc(env(safe-area-inset-top, 44px) + 12px)) !important;
+  padding-bottom: max(24px, calc(env(safe-area-inset-bottom, 20px) + 16px)) !important;
+}
+
+.ses-top.wk-sketch-top {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid var(--glass-hair) !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding: 4px 2px 14px !important;
+  margin-bottom: 14px !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ses-clock-wrap {
+  cursor: pointer;
+  text-align: center;
 }
 .ses-clock {
+  font-size: 32px !important;
   font-weight: 300 !important;
   letter-spacing: -0.04em !important;
+  line-height: 1 !important;
   font-variant-numeric: tabular-nums;
+}
+.ses-sub {
+  font-size: 11px !important;
+  color: var(--text-2) !important;
+  margin-top: 4px !important;
 }
 .ses-icon-btn,
 .ses-nav-btn {
+  width: 40px !important;
+  height: 40px !important;
   background: var(--bg-card-strong) !important;
   border: 1px solid var(--glass-border) !important;
   box-shadow: var(--glass-spec) !important;
-  border-radius: 999px !important;
+  border-radius: 50% !important;
   color: #FFFFFF !important;
+  font-size: 20px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.ses-exnav {
-  background: var(--bg-card) !important;
-  border: 1px solid var(--glass-border) !important;
-  box-shadow: var(--glass-spec) !important;
-  border-radius: 22px !important;
-  padding: 10px 12px !important;
-  margin-bottom: 10px !important;
+/* W01 Split Hero: [Glassy Figure Canvas] + [Name & Crown Best PR] */
+.wk-hero-split {
+  display: grid;
+  grid-template-columns: 122px 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
 }
-
-/* Animovaný GIF cviku s odstraněním bílého pozadí */
-.ses-gif-stage {
+.wk-gif-glass {
+  height: 122px;
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04) 72%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 10px 24px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  overflow: hidden;
+}
+.wk-gif-canvas {
   width: 100%;
-  height: 126px;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.35));
+}
+.wk-info-glass {
   border-radius: 22px;
   background: var(--bg-card);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-spec);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+}
+.wk-hero-kicker {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-3);
+}
+.wk-ex-title-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: 17.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-align: left;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  cursor: pointer;
+}
+.wk-ex-meta {
+  font-size: 11.5px;
+  color: var(--text-2);
+  margin-top: 3px;
+}
+.wk-pr-row-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+.wk-pr-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.wk-crown {
+  width: 17px;
+  height: 17px;
+  color: #FFD60A;
+  flex-shrink: 0;
+}
+.wk-pr-val {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #FFFFFF;
+  font-variant-numeric: tabular-nums;
+}
+.wk-hist-pill {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--glass-border);
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* W01 Draggable Exercise Accordion List */
+.wk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-bottom: 14px;
+}
+.wk-ex-item {
+  border-radius: 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-spec);
+  overflow: hidden;
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+.wk-ex-item.active {
+  background: rgba(255, 255, 255, 0.068);
+  border-color: rgba(255, 255, 255, 0.20);
+}
+.wk-ex-item.dragging {
+  opacity: 0.65;
+  transform: scale(0.98);
+  border-color: #FFFFFF;
+}
+.wk-ex-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 14px;
+  cursor: pointer;
+  gap: 10px;
+}
+.wk-ex-head-left {
+  min-width: 0;
+  flex: 1;
+}
+.wk-ex-row-title {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--text-1);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.wk-done-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #000000;
+  font-size: 10px;
+  font-weight: 700;
+}
+.wk-ex-row-sub {
+  font-size: 11.5px;
+  color: var(--text-2);
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.wk-handle {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3.5px;
+  cursor: grab;
+  color: var(--text-3);
+  flex-shrink: 0;
+  touch-action: none;
+}
+.wk-handle:active {
+  cursor: grabbing;
+  color: #FFFFFF;
+}
+.wk-handle i {
+  display: block;
+  width: 16px;
+  height: 1.6px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.wk-sets-area {
+  padding: 6px 14px 14px;
+  border-top: 1px solid var(--glass-hair);
+}
+.wk-set-line {
+  display: grid;
+  grid-template-columns: 26px 1fr 1fr 34px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+.wk-set-num {
+  font-size: 13px;
+  color: var(--text-2);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.wk-pill-display,
+.wk-pill-field {
+  height: 36px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.13) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
-  margin-bottom: 12px;
-  padding: 8px;
-}
-.ses-gif-img {
-  height: 100%;
-  width: auto;
-  max-width: 100%;
-  object-fit: contain;
-  filter: invert(1) hue-rotate(180deg) contrast(1.08) brightness(0.95);
-  mix-blend-mode: screen;
-  pointer-events: none;
-}
-
-.ses-setlist {
-  background: var(--bg-card) !important;
-  border: 1px solid var(--glass-border) !important;
-  box-shadow: var(--glass-spec) !important;
-  border-radius: 22px !important;
-  padding: 6px 14px !important;
-  margin-bottom: 12px !important;
-}
-.ses-set {
-  background: transparent !important;
-  border: none !important;
-  border-bottom: 1px solid var(--glass-hair) !important;
-  border-radius: 0 !important;
-  padding: 10px 0 !important;
-}
-.ses-set:last-child {
-  border-bottom: none !important;
-}
-.ses-set.done {
-  opacity: 0.62;
-}
-.ses-set input {
-  background: rgba(255, 255, 255, 0.06) !important;
-  border: 1px solid var(--glass-border) !important;
-  border-radius: 10px !important;
+  gap: 4px;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
   color: #FFFFFF !important;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  padding: 0 10px !important;
+  width: 100%;
 }
-.ses-add {
-  background: rgba(255, 255, 255, 0.93) !important;
-  color: #000000 !important;
-  border: none !important;
-  border-radius: 999px !important;
-  font-weight: 700 !important;
+.wk-pill-display span {
+  font-size: 11px;
+  color: var(--text-3);
+  font-weight: 400;
+}
+.wk-set-line.done .wk-pill-display {
+  opacity: 0.65;
+}
+.wk-set-done {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.07);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  cursor: pointer;
+  justify-self: end;
+}
+.wk-set-done.active {
+  background: rgba(255, 255, 255, 0.93);
+  border-color: #FFFFFF;
+  color: #000000;
+  font-weight: 700;
+}
+.wk-set-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: end;
+}
+.wk-set-del {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 69, 58, 0.35);
+  background: rgba(255, 69, 58, 0.12);
+  color: #FF453A;
+  font-size: 11px;
+  cursor: pointer;
 }
 
 .ses-rest {

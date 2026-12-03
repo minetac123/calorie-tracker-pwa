@@ -9830,7 +9830,7 @@ function renderSessionClock() {
   const s = getSession_();
   if (!s) return;
   const clock = document.getElementById('ses-clock');
-  if (clock) clock.textContent = fmtClock(sessionElapsedMs());
+  if (clock) clock.textContent = fmtClock(sessionElapsedMs()) + (s.pausedAt ? ' ❚❚' : '');
 
   const rest = document.getElementById('ses-rest');
   if (!rest) return;
@@ -9854,6 +9854,40 @@ function renderSessionClock() {
   }
 }
 
+function getExerciseBestPR(name) {
+  const hist = getExerciseHistory(name);
+  let best = null;
+  hist.forEach((sess) => {
+    const top = sessionTopSet(sess);
+    if (!top) return;
+    if (!best || (Number(top.w) || 0) > (Number(best.w) || 0) ||
+        ((Number(top.w) || 0) === (Number(best.w) || 0) && (Number(top.r) || 0) > (Number(best.r) || 0))) {
+      best = top;
+    }
+  });
+  return best;
+}
+
+function moveSessionExerciseTo(fromIdx, toIdx) {
+  const s = getSession_();
+  if (!s) return;
+  if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= s.exercises.length || toIdx >= s.exercises.length) return;
+  const activeId = s.exercises[s.idx] ? s.exercises[s.idx].id : null;
+  const [moved] = s.exercises.splice(fromIdx, 1);
+  s.exercises.splice(toIdx, 0, moved);
+  if (activeId) {
+    const newActive = s.exercises.findIndex((e) => e.id === activeId);
+    if (newActive >= 0) s.idx = newActive;
+  }
+  syncSessionToPlan();
+  sessionEditingSet = -1;
+  saveState();
+  buzz(25);
+  renderSession();
+}
+
+const CROWN_PR_SVG = '<svg class="wk-crown" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 18h18v2H3v-2zm0-2l2-9 5 4 2-6 2 6 5-4 2 9H3z"/></svg>';
+
 function renderSession() {
   const s = getSession_();
   if (!s) return;
@@ -9863,14 +9897,15 @@ function renderSession() {
   const head = document.getElementById('ses-head');
   if (head) {
     head.innerHTML = `
-      <div class="ses-top">
-        <button class="ses-icon-btn" id="ses-pause" type="button">${s.pausedAt ? '▶' : '❚❚'}</button>
-        <div class="ses-clock-wrap">
-          <div class="ses-clock" id="ses-clock">${fmtClock(sessionElapsedMs())}</div>
-          <div class="ses-sub">${s.title} · ${t.done}/${s.exercises.length} cviků · ${t.sets} sérií</div>
+      <div class="ses-top wk-sketch-top">
+        <button class="ses-icon-btn wk-top-plus" id="ses-top-add" type="button" aria-label="Přidat cvik">+</button>
+        <div class="ses-clock-wrap" id="ses-pause" role="button" title="Klepni pro pauzu / pokračování">
+          <div class="ses-clock" id="ses-clock">${fmtClock(sessionElapsedMs())}${s.pausedAt ? ' ❚❚' : ''}</div>
+          <div class="ses-sub">${esc(s.title)} · ${t.done}/${s.exercises.length} cviků · ${t.sets} sérií</div>
         </div>
-        <button class="ses-icon-btn" id="ses-close" type="button">✕</button>
+        <button class="ses-icon-btn wk-top-close" id="ses-close" type="button" aria-label="Zavřít">✕</button>
       </div>`;
+    document.getElementById('ses-top-add').addEventListener('click', () => openExerciseEditor(-1));
     document.getElementById('ses-pause').addEventListener('click', togglePauseSession);
     document.getElementById('ses-close').addEventListener('click', () => {
       if (confirm('Nechat trénink běžet na pozadí?')) { closeSessionOverlay(); return; }
@@ -9883,6 +9918,7 @@ function renderSession() {
 
   const last = getLastExerciseSession(ex.name, s.date);
   const lastTop = sessionTopSet(last);
+  const bestPR = getExerciseBestPR(ex.name) || sessionTopSet({ sets: ex.sets }) || lastTop;
   const prev = ex.sets.length ? ex.sets[ex.sets.length - 1] : (last && last.sets[ex.sets.length]) || lastTop;
   const exHistCount = getExerciseHistory(ex.name).length;
   const knownExercisesCount = getAllKnownExercises().length;
@@ -9891,91 +9927,196 @@ function renderSession() {
     : null;
 
   body.innerHTML = `
-    <div class="ses-exnav">
-      <button class="ses-nav-btn" id="ses-prev" type="button" ${s.idx === 0 ? 'disabled' : ''}>‹</button>
-      <button class="ses-exname" id="ses-exedit" type="button">
-        <div class="ses-exname-t">${esc(ex.name)}<span class="ses-pencil">✎</span></div>
-        <div class="ses-exname-s">${ex.targetSets} × ${esc(ex.targetReps)} · pauza ${ex.restSec || 90}s${lastTop ? ' · minule ' + formatSet(lastTop) : ''}</div>
-      </button>
-      <button class="ses-nav-btn" id="ses-next" type="button" ${s.idx >= s.exercises.length - 1 ? 'disabled' : ''}>›</button>
-    </div>
-
-    <div class="ses-gif-stage" id="ses-gif-stage" style="${gifUrl ? '' : 'display:none;'}">
-      <img class="ses-gif-img" id="ses-gif-img" src="${gifUrl ? esc(gifUrl) : ''}" alt="${esc(ex.name)}" loading="eager">
-    </div>
-
-    ${last && Array.isArray(last.sets) && last.sets.length ? `
-      <div class="ses-last-bar">
-        <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-          <span style="color:var(--text-3);">Minule (${formatShortCzDate(last.date)}):</span>
-          <b style="margin-left:4px;">${last.sets.map((x) => `${String(x.w).replace('.', ',')}×${x.r}`).join(' · ')}</b>
+    <!-- W01 SPLIT HERO: [Glassy Transparent Figure] + [Name & Crown Best PR] -->
+    <div class="wk-hero-split">
+      <div class="wk-gif-glass" id="ses-gif-stage">
+        <canvas class="wk-gif-canvas" id="ses-gif-canvas"></canvas>
+      </div>
+      <div class="wk-info-glass">
+        <div>
+          <div class="wk-hero-kicker">Aktivní cvik (${s.idx + 1}/${s.exercises.length})</div>
+          <button class="wk-ex-title-btn" id="ses-exedit" type="button">
+            <span>${esc(ex.name)}</span>
+            <span class="ses-pencil">✎</span>
+          </button>
+          <div class="wk-ex-meta">${ex.targetSets} × ${esc(ex.targetReps)} · pauza ${ex.restSec || 90}s</div>
         </div>
-        <button id="ses-exhist" class="ses-hist-btn" type="button">📈 Historie (${exHistCount})</button>
+        <div class="wk-pr-row-wrap">
+          <div class="wk-pr-row">
+            ${CROWN_PR_SVG}
+            <span class="wk-pr-val">${bestPR ? esc(formatSet(bestPR)) : 'Zatím bez PR'}</span>
+          </div>
+          ${exHistCount > 0 ? `<button id="ses-exhist" class="wk-hist-pill" type="button">Historie (${exHistCount})</button>` : ''}
+        </div>
       </div>
-    ` : (exHistCount > 0 ? `
-      <div style="display:flex;justify-content:flex-end;margin-bottom:8px;">
-        <button id="ses-exhist" class="ses-hist-btn" type="button">📈 Historie cviku (${exHistCount})</button>
-      </div>
-    ` : '')}
+    </div>
 
     ${ex.note ? `<div class="ses-exnote">${esc(ex.note)}</div>` : ''}
 
-    <div class="ses-setlist">
-      ${ex.sets.map((x, i) => i === sessionEditingSet ? `
-      <div class="ses-set input editing">
-        <span>${i + 1}.</span>
-        <input class="ses-edit-w" type="number" inputmode="decimal" step="0.5" min="0" placeholder="kg" value="${x.w}">
-        <span class="ses-x">×</span>
-        <input class="ses-edit-r" type="number" inputmode="numeric" step="1" min="0" placeholder="op." value="${x.r}">
-        <button class="ses-add" data-save-set="${i}" type="button">✓</button>
-        <button class="ses-set-del" data-del-set="${i}" type="button" aria-label="Smazat sérii">✕</button>
-      </div>` : `
-      <div class="ses-set done" data-edit-set="${i}">
-        <span>${i + 1}.</span><b>${x.w} kg × ${x.r}</b>
-        <span class="ses-set-vol">${Math.round(x.w * x.r)} kg</span><span class="ses-set-edit">✎</span>
-      </div>`).join('')}
-      ${ex.sets.length < 20 && sessionEditingSet < 0 ? `
-      <div class="ses-set input">
-        <span>${ex.sets.length + 1}.</span>
-        <input id="ses-w" type="number" inputmode="decimal" step="0.5" min="0" placeholder="kg" value="${prev ? prev.w : ''}">
-        <span class="ses-x">×</span>
-        <input id="ses-r" type="number" inputmode="numeric" step="1" min="0" placeholder="op." value="${prev ? prev.r : ''}">
-        <button class="ses-add" id="ses-add" type="button">✓</button>
-      </div>` : ''}
+    <!-- W01 DRAGGABLE ACCORDION LIST OF EXERCISES -->
+    <div class="wk-list" id="wk-accordion-list">
+      ${s.exercises.map((itemEx, idx) => {
+        const isCurrent = idx === s.idx;
+        const itemLast = getLastExerciseSession(itemEx.name, s.date);
+        const itemPR = getExerciseBestPR(itemEx.name) || sessionTopSet(itemLast);
+        const itemPrev = itemEx.sets.length
+          ? itemEx.sets[itemEx.sets.length - 1]
+          : (itemLast && itemLast.sets[itemEx.sets.length]) || sessionTopSet(itemLast);
+
+        return `
+        <div class="wk-ex-item ${isCurrent ? 'active' : ''}" data-ex-idx="${idx}">
+          <div class="wk-ex-head" data-select-ex="${idx}">
+            <div class="wk-ex-head-left">
+              <div class="wk-ex-row-title">
+                <span>${esc(itemEx.name)}</span>
+                ${itemEx.sets.length >= itemEx.targetSets ? '<span class="wk-done-dot">✓</span>' : ''}
+              </div>
+              <div class="wk-ex-row-sub">
+                ${itemEx.sets.length}/${itemEx.targetSets} sérií · ${esc(itemEx.targetReps)} op.${itemPR ? ' · PR ' + esc(formatSet(itemPR)) : ''}
+              </div>
+            </div>
+            <div class="wk-handle" data-drag-handle="${idx}" title="Podrž a přesuň pořadí" aria-label="Přesunout cvik">
+              <i></i><i></i><i></i>
+            </div>
+          </div>
+
+          ${isCurrent ? `
+          <div class="wk-sets-area">
+            ${itemEx.sets.map((x, i) => i === sessionEditingSet ? `
+              <div class="wk-set-line editing">
+                <span class="wk-set-num">${i + 1}.</span>
+                <input class="wk-pill-field ses-edit-w" type="number" inputmode="decimal" step="0.5" min="0" placeholder="kg" value="${x.w}">
+                <input class="wk-pill-field ses-edit-r" type="number" inputmode="numeric" step="1" min="0" placeholder="op." value="${x.r}">
+                <div class="wk-set-edit-actions">
+                  <button class="wk-set-done active" data-save-set="${i}" type="button" aria-label="Uložit">✓</button>
+                  <button class="wk-set-del" data-del-set="${i}" type="button" aria-label="Smazat">✕</button>
+                </div>
+              </div>
+            ` : `
+              <div class="wk-set-line done" data-edit-set="${i}">
+                <span class="wk-set-num">${i + 1}.</span>
+                <div class="wk-pill-display"><b>${x.w}</b><span>kg</span></div>
+                <div class="wk-pill-display"><b>${x.r}</b><span>×</span></div>
+                <button class="wk-set-done active" type="button" aria-label="Upravit sérii">✓</button>
+              </div>
+            `).join('')}
+
+            ${itemEx.sets.length < 20 && sessionEditingSet < 0 ? `
+              <div class="wk-set-line input">
+                <span class="wk-set-num">${itemEx.sets.length + 1}.</span>
+                <input class="wk-pill-field" id="ses-w" type="number" inputmode="decimal" step="0.5" min="0" placeholder="kg" value="${itemPrev ? itemPrev.w : ''}">
+                <input class="wk-pill-field" id="ses-r" type="number" inputmode="numeric" step="1" min="0" placeholder="op." value="${itemPrev ? itemPrev.r : ''}">
+                <button class="wk-set-done" id="ses-add" type="button" aria-label="Zapsat sérii">✓</button>
+              </div>
+            ` : ''}
+          </div>
+          ` : ''}
+        </div>`;
+      }).join('')}
     </div>
 
-    <div class="ses-actions">
-      <button class="ses-action" id="ses-workouts" type="button" style="border-color:rgba(255,255,255,0.28);background:var(--bg-elevated-3);color:var(--text-1);font-weight:750;">🏋️ Workouty (${knownExercisesCount})</button>
-      <button class="ses-action" id="ses-list" type="button">Cviky &amp; pořadí (${s.exercises.length})</button>
-      <button class="ses-action" id="ses-addex" type="button">+ Vlastní cvik</button>
+    <div class="ses-actions wk-bottom-actions">
+      <button class="ses-action" id="ses-workouts" type="button">Katalog cviků (${knownExercisesCount})</button>
       <button class="ses-action" id="ses-skiprest" type="button">Přeskočit pauzu</button>
       <button class="ses-action primary" id="ses-finish" type="button">Ukončit trénink</button>
     </div>`;
 
-  document.getElementById('ses-prev').addEventListener('click', () => moveExercise(-1));
-  document.getElementById('ses-next').addEventListener('click', () => moveExercise(1));
-  document.getElementById('ses-exedit').addEventListener('click', () => openExerciseEditor(s.idx));
-  document.getElementById('ses-workouts').addEventListener('click', () => openWorkoutsModal({ mode: 'session' }));
-  document.getElementById('ses-list').addEventListener('click', openExercisePicker);
-  document.getElementById('ses-addex').addEventListener('click', () => openExerciseEditor(-1));
-  const exHistBtn = document.getElementById('ses-exhist');
-  if (exHistBtn) exHistBtn.addEventListener('click', () => openExerciseDetail(ex.name));
-  if (!gifUrl && window.FitAIExerciseMedia && typeof window.FitAIExerciseMedia.resolveAsync === 'function') {
+  // Render transparent keyed exercise figure onto the glassy canvas
+  const canvas = document.getElementById('ses-gif-canvas');
+  if (gifUrl && window.FitAIExerciseMedia && typeof window.FitAIExerciseMedia.renderKeyedCanvas === 'function') {
+    window.FitAIExerciseMedia.renderKeyedCanvas(gifUrl, canvas);
+  } else if (window.FitAIExerciseMedia && typeof window.FitAIExerciseMedia.resolveAsync === 'function') {
     const targetName = ex.name;
     window.FitAIExerciseMedia.resolveAsync(targetName).then((resolved) => {
       if (!resolved) return;
       const cur = sessionCurrentExercise();
       if (!cur || cur.name !== targetName) return;
-      const stage = document.getElementById('ses-gif-stage');
-      const img = document.getElementById('ses-gif-img');
-      if (stage && img) {
-        img.src = resolved;
-        stage.style.display = '';
+      const c = document.getElementById('ses-gif-canvas');
+      if (c && window.FitAIExerciseMedia.renderKeyedCanvas) {
+        window.FitAIExerciseMedia.renderKeyedCanvas(resolved, c);
       }
     });
   }
+
+  document.getElementById('ses-exedit').addEventListener('click', () => openExerciseEditor(s.idx));
+  document.getElementById('ses-workouts').addEventListener('click', () => openWorkoutsModal({ mode: 'session' }));
+  const exHistBtn = document.getElementById('ses-exhist');
+  if (exHistBtn) exHistBtn.addEventListener('click', () => openExerciseDetail(ex.name));
   const add = document.getElementById('ses-add');
   if (add) add.addEventListener('click', logSessionSet);
+
+  // Accordion row selection
+  body.querySelectorAll('[data-select-ex]').forEach((headEl) => {
+    headEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-drag-handle]')) return;
+      const idx = Number(headEl.getAttribute('data-select-ex'));
+      const cur = getSession_();
+      if (!cur || idx < 0 || idx >= cur.exercises.length) return;
+      if (cur.idx === idx) {
+        openExerciseEditor(idx);
+        return;
+      }
+      cur.idx = idx;
+      sessionEditingSet = -1;
+      saveState();
+      buzz(15);
+      syncWorkoutLiveActivity();
+      renderSession();
+    });
+  });
+
+  // Touch & pointer drag-reorder on the 3-lines handle (≡)
+  const listEl = document.getElementById('wk-accordion-list');
+  body.querySelectorAll('[data-drag-handle]').forEach((handleEl) => {
+    handleEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      const fromIdx = Number(handleEl.getAttribute('data-drag-handle'));
+      const rowEl = handleEl.closest('.wk-ex-item');
+      if (!rowEl || !listEl) return;
+
+      rowEl.classList.add('dragging');
+      buzz(20);
+      let targetIdx = fromIdx;
+
+      function onMove(ev) {
+        const y = ev.clientY;
+        const rows = [...listEl.querySelectorAll('.wk-ex-item')];
+        for (let i = 0; i < rows.length; i++) {
+          const rect = rows[i].getBoundingClientRect();
+          if (y >= rect.top && y <= rect.bottom) {
+            targetIdx = i;
+            if (rows[i] !== rowEl) {
+              if (y < rect.top + rect.height / 2) {
+                listEl.insertBefore(rowEl, rows[i]);
+              } else {
+                listEl.insertBefore(rowEl, rows[i].nextSibling);
+              }
+            }
+            break;
+          }
+        }
+      }
+
+      function onUp() {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        rowEl.classList.remove('dragging');
+        const finalRows = [...listEl.querySelectorAll('.wk-ex-item')];
+        const newPos = finalRows.indexOf(rowEl);
+        if (newPos >= 0 && newPos !== fromIdx) {
+          moveSessionExerciseTo(fromIdx, newPos);
+        } else if (targetIdx !== fromIdx) {
+          moveSessionExerciseTo(fromIdx, targetIdx);
+        }
+      }
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    });
+  });
 
   body.querySelectorAll('[data-edit-set]').forEach((el) => {
     el.addEventListener('click', () => { sessionEditingSet = Number(el.dataset.editSet); renderSession(); });

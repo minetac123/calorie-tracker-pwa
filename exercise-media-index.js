@@ -6,6 +6,10 @@
   const CZ_MAP = {
     'bench press': 'barbell bench press',
     'bench': 'barbell bench press',
+    'chest fly': 'dumbbell fly',
+    'cable fly': 'cable middle fly',
+    'pec deck': 'lever seated fly',
+    'motylek': 'lever seated fly',
     'tlaky na lavici': 'barbell bench press',
     'sikmy bench': 'barbell incline bench press',
     'incline bench': 'barbell incline bench press',
@@ -156,6 +160,66 @@
   window.FitAIExerciseMedia = {
     resolve: resolveSync,
     resolveAsync: resolveAsync,
+    toImageUrl: function (mediaUrl) {
+      if (!mediaUrl) return null;
+      return String(mediaUrl)
+        .replace('/videos/', '/images/')
+        .replace(/\.gif(\?.*)?$/i, '.jpg');
+    },
+    renderKeyedCanvas: (function () {
+      const bmpCache = new Map();
+      return function (mediaUrl, canvas) {
+        if (!canvas || !mediaUrl) return;
+        const imgUrl = window.FitAIExerciseMedia.toImageUrl(mediaUrl) || mediaUrl;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        if (bmpCache.has(imgUrl)) {
+          const cached = bmpCache.get(imgUrl);
+          canvas.width = cached.width;
+          canvas.height = cached.height;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(cached, 0, 0);
+          return;
+        }
+
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = function () {
+          const w = img.naturalWidth || 180;
+          const h = img.naturalHeight || 180;
+          canvas.width = w;
+          canvas.height = h;
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0);
+          try {
+            const frame = ctx.getImageData(0, 0, w, h);
+            const d = frame.data;
+            for (let i = 0; i < d.length; i += 4) {
+              const r = d[i], g = d[i + 1], b = d[i + 2];
+              const lum = (r + g + b) / 3;
+              const sat = Math.max(r, g, b) - Math.min(r, g, b);
+              if (lum > 242 && sat < 18) {
+                d[i + 3] = 0;
+              } else if (lum > 214 && sat < 26) {
+                d[i + 3] = Math.round(((242 - lum) / 28) * 255);
+              } else {
+                d[i] = Math.min(255, Math.round(255 - (255 - r) * 0.72));
+                d[i + 1] = Math.min(255, Math.round(255 - (255 - g) * 0.72));
+                d[i + 2] = Math.min(255, Math.round(255 - (255 - b) * 0.72));
+              }
+            }
+            ctx.putImageData(frame, 0, 0);
+            const off = document.createElement('canvas');
+            off.width = w;
+            off.height = h;
+            off.getContext('2d').putImageData(frame, 0, 0);
+            bmpCache.set(imgUrl, off);
+          } catch (_) {}
+        };
+        img.src = imgUrl;
+      };
+    })(),
     count: DATA.length
   };
 })();
