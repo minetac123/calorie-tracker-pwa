@@ -1401,19 +1401,37 @@ function renderSettings() {
 }
 
 // ==========================================================================
-// UI PREFERENCES & HOMEPAGE LAYOUT
+// UI PREFERENCES, TABBED MEGA-SETTINGS & HOMEPAGE LAYOUT
 // ==========================================================================
 const UI_PREFS_KEY = 'fitai_ui_prefs_v1';
 const DEFAULT_UI_PREFS = {
   layout: 'classic',
   theme: 'glass',
+  glassBlur: 'standard',
+  fontScale: 'normal',
+  energyUnit: 'kcal',
+  defaultRestSec: 90,
+  weightStep: 2.5,
+  coachStyle: 'bro',
   showCalendar: true,
   showBrief: true,
   showQuickActions: true,
   showPlanCards: true,
   showMacros: true,
+  showMiniApps: true,
+  motionSprings: true,
+  ringTilt3D: true,
+  haptics: true,
   liveCamera: true,
-  compactMeals: false
+  compactMeals: false,
+  alwaysThreeChoices: true,
+  autoMealByTime: true,
+  showEmptyMeals: true,
+  showWorkoutGif: true,
+  showWorkoutPR: true,
+  autoStartRest: true,
+  restSound: true,
+  keepAwake: true
 };
 
 function loadUiPrefs() {
@@ -1437,6 +1455,18 @@ function applyUiPrefs(prefs) {
   document.body.classList.toggle('theme-oled', p.theme === 'oled');
   document.documentElement.classList.toggle('theme-oled', p.theme === 'oled');
   document.body.classList.toggle('compact-meals', !!p.compactMeals);
+  document.body.classList.toggle('hide-empty-meals', p.showEmptyMeals === false);
+  document.body.classList.toggle('hide-workout-gif', p.showWorkoutGif === false);
+  document.body.classList.toggle('hide-workout-pr', p.showWorkoutPR === false);
+  document.body.classList.toggle('disable-ring-tilt', p.ringTilt3D === false);
+
+  document.body.classList.remove('blur-soft', 'blur-deep');
+  if (p.glassBlur === 'soft') document.body.classList.add('blur-soft');
+  if (p.glassBlur === 'deep') document.body.classList.add('blur-deep');
+
+  document.documentElement.classList.remove('scale-compact', 'scale-large');
+  if (p.fontScale === 'compact') document.documentElement.classList.add('scale-compact');
+  if (p.fontScale === 'large') document.documentElement.classList.add('scale-large');
 
   document.body.classList.remove('layout-macros-top', 'layout-plan-top');
   if (p.layout === 'macros-top') document.body.classList.add('layout-macros-top');
@@ -1452,6 +1482,7 @@ function applyUiPrefs(prefs) {
     toggleEl('.quick-actions-bar', p.showQuickActions !== false);
     toggleEl('#dash-plan-cards', p.showPlanCards !== false);
     toggleEl('.macros-section', p.showMacros !== false);
+    toggleEl('#dash-miniapps', p.showMiniApps !== false);
     const brief = document.getElementById('daily-brief');
     if (brief && p.showBrief === false) brief.style.display = 'none';
   }
@@ -1459,12 +1490,20 @@ function applyUiPrefs(prefs) {
 
 function syncUiPrefsControls() {
   const p = loadUiPrefs();
-  document.querySelectorAll('#pref-layout-order .segment-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-layout') === p.layout);
-  });
-  document.querySelectorAll('#pref-theme-mode .segment-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-theme') === p.theme);
-  });
+  const bindSegState = (sel, attr, val) => {
+    document.querySelectorAll(`${sel} .segment-btn`).forEach(btn => {
+      btn.classList.toggle('active', String(btn.getAttribute(attr)) === String(val));
+    });
+  };
+  bindSegState('#pref-layout-order', 'data-layout', p.layout);
+  bindSegState('#pref-theme-mode', 'data-theme', p.theme);
+  bindSegState('#pref-glass-blur', 'data-blur', p.glassBlur || 'standard');
+  bindSegState('#pref-font-scale', 'data-scale', p.fontScale || 'normal');
+  bindSegState('#pref-energy-unit', 'data-unit', p.energyUnit || 'kcal');
+  bindSegState('#pref-default-rest', 'data-rest', p.defaultRestSec || 90);
+  bindSegState('#pref-weight-step', 'data-step', p.weightStep || 2.5);
+  bindSegState('#pref-coach-style', 'data-cstyle', p.coachStyle || 'bro');
+
   document.querySelectorAll('.ui-pref-toggle').forEach(btn => {
     const key = btn.getAttribute('data-pref');
     btn.setAttribute('aria-checked', p[key] !== false ? 'true' : 'false');
@@ -1476,24 +1515,62 @@ function initUiPrefs() {
   applyUiPrefs(prefs);
   syncUiPrefsControls();
 
-  document.querySelectorAll('#pref-layout-order .segment-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const p = loadUiPrefs();
-      p.layout = btn.getAttribute('data-layout') || 'classic';
-      saveUiPrefs(p);
-      applyUiPrefs(p);
-      syncUiPrefsControls();
-      showToast('Rozložení uloženo ✓');
+  // Settings horizontal category tabs
+  document.querySelectorAll('#settings-tabs-bar .settings-tab-pill').forEach(tabBtn => {
+    tabBtn.addEventListener('click', () => {
+      const target = tabBtn.getAttribute('data-stab');
+      document.querySelectorAll('#settings-tabs-bar .settings-tab-pill').forEach(b => {
+        b.classList.toggle('active', b === tabBtn);
+      });
+      document.querySelectorAll('#screen-settings .settings-tab-pane').forEach(pane => {
+        pane.classList.toggle('active', pane.getAttribute('data-spane') === target);
+      });
     });
   });
 
-  document.querySelectorAll('#pref-theme-mode .segment-btn').forEach(btn => {
+  function wireSegmentGroup(selector, attr, prefKey, toastMsg, parseNum) {
+    document.querySelectorAll(`${selector} .segment-btn`).forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = loadUiPrefs();
+        const raw = btn.getAttribute(attr);
+        p[prefKey] = parseNum ? Number(raw) : raw;
+        saveUiPrefs(p);
+        applyUiPrefs(p);
+        syncUiPrefsControls();
+        if (toastMsg) showToast(toastMsg);
+      });
+    });
+  }
+
+  wireSegmentGroup('#pref-layout-order', 'data-layout', 'layout', 'Rozložení uloženo ✓');
+  wireSegmentGroup('#pref-theme-mode', 'data-theme', 'theme');
+  wireSegmentGroup('#pref-glass-blur', 'data-blur', 'glassBlur');
+  wireSegmentGroup('#pref-font-scale', 'data-scale', 'fontScale');
+  wireSegmentGroup('#pref-energy-unit', 'data-unit', 'energyUnit', 'Jednotky uloženy ✓');
+  wireSegmentGroup('#pref-default-rest', 'data-rest', 'defaultRestSec', 'Výchozí pauza uložena ✓', true);
+  wireSegmentGroup('#pref-weight-step', 'data-step', 'weightStep', 'Krok váhy uložen ✓', true);
+  wireSegmentGroup('#pref-coach-style', 'data-cstyle', 'coachStyle', 'Styl kouče uložen ✓');
+
+  // Rychlé předvolby denních cílů (Hubnutí / Udržování / Nabírání)
+  document.querySelectorAll('#pref-macro-preset .segment-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      const p = loadUiPrefs();
-      p.theme = btn.getAttribute('data-theme') || 'glass';
-      saveUiPrefs(p);
-      applyUiPrefs(p);
-      syncUiPrefsControls();
+      const preset = btn.getAttribute('data-preset');
+      const map = {
+        cut:      { cal: 1800, p: 150, c: 170, f: 58 },
+        maintain: { cal: 2250, p: 145, c: 250, f: 75 },
+        bulk:     { cal: 2750, p: 165, c: 330, f: 85 }
+      }[preset];
+      if (!map) return;
+      document.querySelectorAll('#pref-macro-preset .segment-btn').forEach(b => b.classList.toggle('active', b === btn));
+      const calEl = document.getElementById('input-goal-cal');
+      const pEl = document.getElementById('input-goal-p');
+      const cEl = document.getElementById('input-goal-c');
+      const fEl = document.getElementById('input-goal-f');
+      if (calEl) calEl.value = map.cal;
+      if (pEl) pEl.value = map.p;
+      if (cEl) cEl.value = map.c;
+      if (fEl) fEl.value = map.f;
+      showToast('Předvolba vyplněna — klepni na Uložit');
     });
   });
 
@@ -1509,6 +1586,59 @@ function initUiPrefs() {
       if (key === 'showBrief' && typeof renderDashboard === 'function') renderDashboard();
     });
   });
+
+  // Export & Import JSON zálohy
+  const exportBtn = document.getElementById('btn-export-json');
+  if (exportBtn) {
+    exportBtn.addEventListener('click', () => {
+      try {
+        const payload = JSON.stringify({ exportedAt: new Date().toISOString(), appState, uiPrefs: loadUiPrefs() }, null, 2);
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `fitai-zaloha-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Záloha stažena ✓');
+      } catch (e) {
+        showToast('Export selhal');
+      }
+    });
+  }
+
+  const importBtn = document.getElementById('btn-import-json');
+  const importInput = document.getElementById('input-import-json');
+  if (importBtn && importInput) {
+    importBtn.addEventListener('click', () => importInput.click());
+    importInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed && parsed.appState) {
+            Object.assign(appState, parsed.appState);
+            saveState();
+          }
+          if (parsed && parsed.uiPrefs) {
+            saveUiPrefs(Object.assign({}, DEFAULT_UI_PREFS, parsed.uiPrefs));
+            applyUiPrefs();
+            syncUiPrefsControls();
+          }
+          renderDashboard();
+          renderSettings();
+          showToast('Záloha obnovena ✓');
+        } catch (_) {
+          showToast('Neplatný JSON soubor');
+        }
+      };
+      reader.readAsText(file);
+    });
+  }
 }
 
 // ==========================================================================
@@ -2312,6 +2442,11 @@ function initNavigation() {
   }
   
   function switchScreen(targetScreenId, tabType) {
+    if (typeof closeCoach === 'function' && document.getElementById('coach-modal')?.classList.contains('active')) {
+      document.getElementById('coach-modal').classList.remove('active');
+      document.body.classList.remove('coach-active');
+      hideCoachChatList();
+    }
     // Update Tab active states
     tabs.forEach(t => t.classList.remove('active'));
     
@@ -5481,6 +5616,12 @@ function openCoach() {
   const modal = document.getElementById('coach-modal');
   if (!modal) return;
   modal.classList.add('active');
+  document.body.classList.add('coach-active');
+  const navCoach = document.getElementById('nav-coach');
+  if (navCoach) {
+    document.querySelectorAll('.nav-item').forEach((t) => t.classList.remove('active'));
+    navCoach.classList.add('active');
+  }
   hideCoachChatList();
   newCoachChat(); // a fresh chat every time the coach is opened
   setTimeout(() => {
@@ -5492,8 +5633,22 @@ function openCoach() {
 function closeCoach() {
   const modal = document.getElementById('coach-modal');
   if (modal) modal.classList.remove('active');
+  document.body.classList.remove('coach-active');
   hideCoachChatList();
+  const activeScreen = document.querySelector('.app-screen.active');
+  const screenName = activeScreen ? activeScreen.id.replace('screen-', '') : 'dashboard';
+  document.querySelectorAll('.nav-item').forEach((t) => {
+    t.classList.toggle('active', t.getAttribute('data-screen') === screenName);
+  });
+  const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NativeTabBar;
+  if (plugin) {
+    plugin.setVisible({ visible: true }).catch(() => {});
+    plugin.setActiveTab({ tab: screenName }).catch(() => {});
+  }
 }
+
+window.openCoach = openCoach;
+window.closeCoach = closeCoach;
 
 function renderCoachEmpty() {
   const box = document.getElementById('coach-messages');
@@ -9528,6 +9683,7 @@ function sessionElapsedMs() {
 // tapped, and that log can't be caught — so check user activation first rather
 // than spamming the console on desktop and in tests.
 function buzz(pattern) {
+  if (window.fitaiUiPrefs && window.fitaiUiPrefs.haptics === false) return;
   try {
     if (!navigator.vibrate) return;
     const ua = navigator.userActivation;

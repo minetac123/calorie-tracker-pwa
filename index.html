@@ -492,196 +492,371 @@
       </div>
     </section>
 
-    <!-- ================= SETTINGS SCREEN ================= -->
+    <!-- ================= SETTINGS SCREEN (TABBED MEGA-SETTINGS) ================= -->
     <section id="screen-settings" class="app-screen">
       <header class="screen-header">
         <h1 class="screen-title">Nastavení</h1>
       </header>
 
-      <div class="dark-card">
-        <h2>Denní cíle</h2>
-        <div class="form-group" style="margin-top:14px;">
-          <label>Kalorie (kcal)</label>
-          <input type="number" id="input-goal-cal" value="2000">
-        </div>
-        <div class="form-row-3">
-          <div class="form-group">
-            <label>Bílkoviny (g)</label>
-            <input type="number" id="input-goal-p" value="130">
-          </div>
-          <div class="form-group">
-            <label>Sacharidy (g)</label>
-            <input type="number" id="input-goal-c" value="220">
-          </div>
-          <div class="form-group">
-            <label>Tuky (g)</label>
-            <input type="number" id="input-goal-f" value="65">
-          </div>
-        </div>
-        <button class="btn btn-secondary" id="btn-save-settings">Uložit nastavení</button>
+      <!-- Horizontální skleněné taby Nastavení -->
+      <div class="settings-tabs-bar" id="settings-tabs-bar" role="tablist">
+        <button type="button" class="settings-tab-pill active" data-stab="appearance">Vzhled</button>
+        <button type="button" class="settings-tab-pill" data-stab="goals">Cíle &amp; Jídlo</button>
+        <button type="button" class="settings-tab-pill" data-stab="workout">Trénink</button>
+        <button type="button" class="settings-tab-pill" data-stab="coach">AI Kouč</button>
+        <button type="button" class="settings-tab-pill" data-stab="account">Účet &amp; Data</button>
       </div>
 
-      <div class="dark-card" id="settings-homepage-card">
-        <h2>🎨 Rozložení Homepage & Vzhled</h2>
-        <p style="color:var(--text-2); font-size:13.5px; margin-top:6px; margin-bottom:14px;">
-          Přizpůsob si přehled podle sebe. Změny se projeví okamžitě.
-        </p>
+      <!-- ================= TAB 1: VZHLED & LAYOUT ================= -->
+      <div class="settings-tab-pane active" data-spane="appearance">
+        <div class="dark-card" id="settings-homepage-card">
+          <h2>Rozložení Homepage</h2>
+          <p style="color:var(--text-2); font-size:13px; margin-top:6px; margin-bottom:14px;">
+            Přizpůsob si přehled a skleněný vzhled aplikace. Změny se projeví okamžitě.
+          </p>
 
-        <div class="settings-sub-label">Pořadí bloků na Homepage</div>
-        <div class="segmented-control" id="pref-layout-order" style="margin-bottom:16px;">
-          <button type="button" class="segment-btn active" data-layout="classic">Klasické</button>
-          <button type="button" class="segment-btn" data-layout="macros-top">Makra</button>
-          <button type="button" class="segment-btn" data-layout="plan-top">Plán</button>
+          <div class="settings-sub-label">Pořadí bloků na Homepage</div>
+          <div class="segmented-control" id="pref-layout-order" style="margin-bottom:16px;">
+            <button type="button" class="segment-btn active" data-layout="classic">Klasické</button>
+            <button type="button" class="segment-btn" data-layout="macros-top">Makra</button>
+            <button type="button" class="segment-btn" data-layout="plan-top">Plán</button>
+          </div>
+
+          <div class="settings-sub-label">Pozadí aplikace</div>
+          <div class="segmented-control" id="pref-theme-mode" style="margin-bottom:16px;">
+            <button type="button" class="segment-btn active" data-theme="glass">Monochrome Glass</button>
+            <button type="button" class="segment-btn" data-theme="oled">Pure OLED</button>
+          </div>
+
+          <div class="settings-sub-label">Intenzita skla (Blur)</div>
+          <div class="segmented-control" id="pref-glass-blur" style="margin-bottom:16px;">
+            <button type="button" class="segment-btn" data-blur="soft">Jemné</button>
+            <button type="button" class="segment-btn active" data-blur="standard">Standard</button>
+            <button type="button" class="segment-btn" data-blur="deep">Hluboké</button>
+          </div>
+
+          <div class="settings-sub-label">Velikost písma &amp; hustota</div>
+          <div class="segmented-control" id="pref-font-scale" style="margin-bottom:18px;">
+            <button type="button" class="segment-btn" data-scale="compact">Kompaktní</button>
+            <button type="button" class="segment-btn active" data-scale="normal">Výchozí</button>
+            <button type="button" class="segment-btn" data-scale="large">Větší</button>
+          </div>
+
+          <div class="settings-sub-label">Viditelné sekce na Homepage</div>
+          <div class="settings-toggle-list">
+            <div class="mem-row settings-toggle-row">
+              <span class="mem-row-label">Kalendářní pás</span>
+              <button type="button" class="mem-toggle ui-pref-toggle" data-pref="showCalendar" role="switch" aria-checked="true">
+                <span class="mem-toggle-knob"></span>
+              </button>
+            </div>
+            <div class="mem-row settings-toggle-row">
+              <span class="mem-row-label">Denní souhrn (zbývá)</span>
+              <button type="button" class="mem-toggle ui-pref-toggle" data-pref="showBrief" role="switch" aria-checked="true">
+                <span class="mem-toggle-knob"></span>
+              </button>
+            </div>
+            <div class="mem-row settings-toggle-row">
+              <span class="mem-row-label">Rychlé akce (Kód / Foto / Historie)</span>
+              <button type="button" class="mem-toggle ui-pref-toggle" data-pref="showQuickActions" role="switch" aria-checked="true">
+                <span class="mem-toggle-knob"></span>
+              </button>
+            </div>
+            <div class="mem-row settings-toggle-row">
+              <span class="mem-row-label">Dnešní plán (trénink &amp; jídlo)</span>
+              <button type="button" class="mem-toggle ui-pref-toggle" data-pref="showPlanCards" role="switch" aria-checked="true">
+                <span class="mem-toggle-knob"></span>
+              </button>
+            </div>
+            <div class="mem-row settings-toggle-row">
+              <span class="mem-row-label">Živiny (makra)</span>
+              <button type="button" class="mem-toggle ui-pref-toggle" data-pref="showMacros" role="switch" aria-checked="true">
+                <span class="mem-toggle-knob"></span>
+              </button>
+            </div>
+            <div class="mem-row settings-toggle-row">
+              <span class="mem-row-label">Mini-appky od kouče</span>
+              <button type="button" class="mem-toggle ui-pref-toggle" data-pref="showMiniApps" role="switch" aria-checked="true">
+                <span class="mem-toggle-knob"></span>
+              </button>
+            </div>
+          </div>
         </div>
 
-        <div class="settings-sub-label">Pozadí aplikace</div>
-        <div class="segmented-control" id="pref-theme-mode" style="margin-bottom:18px;">
-          <button type="button" class="segment-btn active" data-theme="glass">Liquid Glass</button>
-          <button type="button" class="segment-btn" data-theme="oled">Pure OLED</button>
+        <div class="dark-card" id="settings-behavior-card">
+          <h2>Interakce &amp; Animace</h2>
+          <div class="settings-toggle-list" style="margin-top:12px;">
+            <div class="mem-row settings-toggle-row">
+              <span class="mem-row-label">Pružinová fyzika tlačítek (Motion)</span>
+              <button type="button" class="mem-toggle ui-pref-toggle" data-pref="motionSprings" role="switch" aria-checked="true">
+                <span class="mem-toggle-knob"></span>
+              </button>
+            </div>
+            <div class="mem-row settings-toggle-row">
+              <span class="mem-row-label">3D náklon kroužku kalorií</span>
+              <button type="button" class="mem-toggle ui-pref-toggle" data-pref="ringTilt3D" role="switch" aria-checked="true">
+                <span class="mem-toggle-knob"></span>
+              </button>
+            </div>
+            <div class="mem-row settings-toggle-row">
+              <span class="mem-row-label">Haptická odezva (vibrace)</span>
+              <button type="button" class="mem-toggle ui-pref-toggle" data-pref="haptics" role="switch" aria-checked="true">
+                <span class="mem-toggle-knob"></span>
+              </button>
+            </div>
+            <div class="mem-row settings-toggle-row">
+              <span class="mem-row-label">Kompaktní seznam jídel</span>
+              <button type="button" class="mem-toggle ui-pref-toggle" data-pref="compactMeals" role="switch" aria-checked="false">
+                <span class="mem-toggle-knob"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= TAB 2: CÍLE & JÍDLO ================= -->
+      <div class="settings-tab-pane" data-spane="goals">
+        <div class="dark-card">
+          <h2>Denní cíle</h2>
+          <p style="color:var(--text-2); font-size:13px; margin-top:6px; margin-bottom:12px;">
+            Rychlé předvolby nebo vlastní makra na míru.
+          </p>
+          <div class="segmented-control" id="pref-macro-preset" style="margin-bottom:14px;">
+            <button type="button" class="segment-btn" data-preset="cut">Hubnutí</button>
+            <button type="button" class="segment-btn" data-preset="maintain">Udržování</button>
+            <button type="button" class="segment-btn" data-preset="bulk">Nabírání</button>
+          </div>
+          <div class="form-group" style="margin-top:10px;">
+            <label>Kalorie (kcal)</label>
+            <input type="number" id="input-goal-cal" value="2000">
+          </div>
+          <div class="form-row-3">
+            <div class="form-group">
+              <label>Bílkoviny (g)</label>
+              <input type="number" id="input-goal-p" value="130">
+            </div>
+            <div class="form-group">
+              <label>Sacharidy (g)</label>
+              <input type="number" id="input-goal-c" value="220">
+            </div>
+            <div class="form-group">
+              <label>Tuky (g)</label>
+              <input type="number" id="input-goal-f" value="65">
+            </div>
+          </div>
+          <button class="btn btn-primary" id="btn-save-settings">Uložit denní cíle</button>
         </div>
 
-        <div class="settings-toggle-list">
-          <div class="mem-row settings-toggle-row">
-            <span class="mem-row-label">Kalendářní pás</span>
-            <button type="button" class="mem-toggle ui-pref-toggle" data-pref="showCalendar" role="switch" aria-checked="true">
+        <div class="dark-card">
+          <h2>Focení jídla &amp; Jednotky</h2>
+          <div class="settings-sub-label" style="margin-top:10px;">Jednotky energie</div>
+          <div class="segmented-control" id="pref-energy-unit" style="margin-bottom:16px;">
+            <button type="button" class="segment-btn active" data-unit="kcal">Kalorie (kcal)</button>
+            <button type="button" class="segment-btn" data-unit="kj">Kilojouly (kJ)</button>
+          </div>
+
+          <div class="settings-toggle-list">
+            <div class="mem-row settings-toggle-row">
+              <span class="mem-row-label">Živá kamera při otevření focení</span>
+              <button type="button" class="mem-toggle ui-pref-toggle" data-pref="liveCamera" role="switch" aria-checked="true">
+                <span class="mem-toggle-knob"></span>
+              </button>
+            </div>
+            <div class="mem-row settings-toggle-row">
+              <span class="mem-row-label">Vždy nabízet 3 AI varianty jídla</span>
+              <button type="button" class="mem-toggle ui-pref-toggle" data-pref="alwaysThreeChoices" role="switch" aria-checked="true">
+                <span class="mem-toggle-knob"></span>
+              </button>
+            </div>
+            <div class="mem-row settings-toggle-row">
+              <span class="mem-row-label">Automaticky vybírat chod podle denní doby</span>
+              <button type="button" class="mem-toggle ui-pref-toggle" data-pref="autoMealByTime" role="switch" aria-checked="true">
+                <span class="mem-toggle-knob"></span>
+              </button>
+            </div>
+            <div class="mem-row settings-toggle-row">
+              <span class="mem-row-label">Zobrazovat prázdné chody na Homepage</span>
+              <button type="button" class="mem-toggle ui-pref-toggle" data-pref="showEmptyMeals" role="switch" aria-checked="true">
+                <span class="mem-toggle-knob"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= TAB 3: TRÉNINK ================= -->
+      <div class="settings-tab-pane" data-spane="workout">
+        <div class="dark-card">
+          <h2>Nastavení živého tréninku</h2>
+          <p style="color:var(--text-2); font-size:13px; margin-top:6px; margin-bottom:14px;">
+            Přizpůsob si nový W01 Workout screen, pauzy a animace cviků.
+          </p>
+
+          <div class="settings-sub-label">Výchozí pauza mezi sériemi</div>
+          <div class="segmented-control" id="pref-default-rest" style="margin-bottom:16px;">
+            <button type="button" class="segment-btn" data-rest="60">60 s</button>
+            <button type="button" class="segment-btn active" data-rest="90">90 s</button>
+            <button type="button" class="segment-btn" data-rest="120">120 s</button>
+            <button type="button" class="segment-btn" data-rest="180">180 s</button>
+          </div>
+
+          <div class="settings-sub-label">Krok přidávání váhy</div>
+          <div class="segmented-control" id="pref-weight-step" style="margin-bottom:18px;">
+            <button type="button" class="segment-btn" data-step="1">1 kg</button>
+            <button type="button" class="segment-btn active" data-step="2.5">2,5 kg</button>
+            <button type="button" class="segment-btn" data-step="5">5 kg</button>
+          </div>
+
+          <div class="settings-toggle-list">
+            <div class="mem-row settings-toggle-row">
+              <span class="mem-row-label">Průhledná silueta cviku ve skle (GIF/Canvas)</span>
+              <button type="button" class="mem-toggle ui-pref-toggle" data-pref="showWorkoutGif" role="switch" aria-checked="true">
+                <span class="mem-toggle-knob"></span>
+              </button>
+            </div>
+            <div class="mem-row settings-toggle-row">
+              <span class="mem-row-label">Zobrazovat korunku 👑 Best PR u cviků</span>
+              <button type="button" class="mem-toggle ui-pref-toggle" data-pref="showWorkoutPR" role="switch" aria-checked="true">
+                <span class="mem-toggle-knob"></span>
+              </button>
+            </div>
+            <div class="mem-row settings-toggle-row">
+              <span class="mem-row-label">Automaticky spustit odpočet pauzy po sérii</span>
+              <button type="button" class="mem-toggle ui-pref-toggle" data-pref="autoStartRest" role="switch" aria-checked="true">
+                <span class="mem-toggle-knob"></span>
+              </button>
+            </div>
+            <div class="mem-row settings-toggle-row">
+              <span class="mem-row-label">Zvukové pípnutí konce pauzy (i při zamčení)</span>
+              <button type="button" class="mem-toggle ui-pref-toggle" data-pref="restSound" role="switch" aria-checked="true">
+                <span class="mem-toggle-knob"></span>
+              </button>
+            </div>
+            <div class="mem-row settings-toggle-row">
+              <span class="mem-row-label">Udržovat displej zapnutý během tréninku</span>
+              <button type="button" class="mem-toggle ui-pref-toggle" data-pref="keepAwake" role="switch" aria-checked="true">
+                <span class="mem-toggle-knob"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= TAB 4: AI KOUČ & TELEGRAM ================= -->
+      <div class="settings-tab-pane" data-spane="coach">
+        <div class="dark-card">
+          <h2>AI Kouč</h2>
+          <p style="color:var(--text-2); font-size:13.5px; margin-top:8px; margin-bottom:14px;">
+            Chytrý asistent, který vidí celý tvůj profil, plán, jídelníček, historii vah i kalorie.
+          </p>
+          <div class="settings-sub-label">Styl komunikace kouče</div>
+          <div class="segmented-control" id="pref-coach-style" style="margin-bottom:16px;">
+            <button type="button" class="segment-btn active" data-cstyle="bro">Kámoš</button>
+            <button type="button" class="segment-btn" data-cstyle="strict">Přísný</button>
+            <button type="button" class="segment-btn" data-cstyle="science">Vědecký</button>
+          </div>
+          <button class="btn btn-primary" id="btn-open-coach">Otevřít AI Kouče</button>
+        </div>
+
+        <div class="dark-card">
+          <h2>Paměť AI Kouče</h2>
+          <p style="color:var(--text-2); font-size:13.5px; margin-top:8px; margin-bottom:14px;">
+            Kouč si pamatuje vaše konverzace a fakta o tobě.
+          </p>
+
+          <div class="mem-row">
+            <span class="mem-row-label">Zapamatování faktů</span>
+            <button type="button" id="btn-toggle-coach-memory" class="mem-toggle" role="switch" aria-checked="true">
               <span class="mem-toggle-knob"></span>
             </button>
           </div>
-          <div class="mem-row settings-toggle-row">
-            <span class="mem-row-label">Denní souhrn (zbývá)</span>
-            <button type="button" class="mem-toggle ui-pref-toggle" data-pref="showBrief" role="switch" aria-checked="true">
-              <span class="mem-toggle-knob"></span>
-            </button>
+
+          <div id="coach-memory-stats" style="color:var(--text-3); font-size:13px; margin:12px 0 4px;">
+            Uloženo 0 zpráv z konverzace
           </div>
-          <div class="mem-row settings-toggle-row">
-            <span class="mem-row-label">Rychlé akce (Kód / Foto)</span>
-            <button type="button" class="mem-toggle ui-pref-toggle" data-pref="showQuickActions" role="switch" aria-checked="true">
-              <span class="mem-toggle-knob"></span>
-            </button>
+
+          <div style="margin-top:16px;">
+            <label style="font-size:13px; color:var(--text-2); font-weight:600;">Co si má Kouč pamatovat o tobě</label>
+            <div style="display:flex; gap:8px; margin-top:8px;">
+              <input type="text" id="coach-memory-input" placeholder="Např. Jsem vegetarián, cíl zhubnout 5 kg…"
+                     style="flex:1; padding:12px 14px; border-radius:10px; background:var(--bg-input); border:0.5px solid var(--sep-strong); color:#fff; font-size:14px;">
+              <button class="btn btn-secondary" id="btn-add-coach-memory" style="width:auto; margin:0; padding:0 16px;">Přidat</button>
+            </div>
+            <div id="coach-memory-list" style="margin-top:12px; display:flex; flex-direction:column; gap:8px;"></div>
           </div>
-          <div class="mem-row settings-toggle-row">
-            <span class="mem-row-label">Dnešní plán (trénink & jídlo)</span>
-            <button type="button" class="mem-toggle ui-pref-toggle" data-pref="showPlanCards" role="switch" aria-checked="true">
-              <span class="mem-toggle-knob"></span>
-            </button>
+
+          <div style="height:14px;"></div>
+          <button class="btn btn-secondary" id="btn-restart-onboarding">Nastavit plán znovu s koučem</button>
+          <div style="height:10px;"></div>
+          <button class="btn btn-secondary btn-danger" id="btn-clear-coach-history">Smazat všechny chaty</button>
+        </div>
+
+        <div class="dark-card">
+          <h2>Telegram Kouč</h2>
+          <p style="color:var(--text-2); font-size:13.5px; margin-top:8px; margin-bottom:14px;">
+            Chatuj s koučem přímo přes Telegram — vidí tvá data a jídlo v reálném čase.
+          </p>
+          <div id="tg-connected-status" style="display:none; background:var(--bg-2); border-radius:10px; padding:12px; margin-bottom:14px; font-size:14px; color:#ffffff; font-weight:600;">
+            Propojeno s Telegramem
           </div>
-          <div class="mem-row settings-toggle-row">
-            <span class="mem-row-label">Živiny (makra)</span>
-            <button type="button" class="mem-toggle ui-pref-toggle" data-pref="showMacros" role="switch" aria-checked="true">
-              <span class="mem-toggle-knob"></span>
-            </button>
+          <div id="tg-code-box" style="display:none; background:var(--bg-2); border-radius:10px; padding:14px; margin-bottom:14px;">
+            <div style="font-size:13px; color:var(--text-2); margin-bottom:8px;">Otevři bota a klepni na Start:</div>
+            <div id="tg-code-display" style="font-family:monospace; font-size:22px; font-weight:700; text-align:center; letter-spacing:4px; color:#fff; margin-bottom:12px;"></div>
+            <a id="tg-bot-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary" style="display:block; text-align:center; text-decoration:none;">Otevřít Telegram bota</a>
+            <div style="height:8px;"></div>
+            <button class="btn btn-secondary" id="btn-tg-verify">Ověřit spojení</button>
+            <div style="font-size:12px; color:var(--text-3); margin-top:8px; text-align:center;">Kód platí 15 minut</div>
+          </div>
+          <div id="tg-connect-wrap">
+            <button class="btn btn-secondary" id="btn-tg-connect">Připojit Telegram</button>
+          </div>
+          <div id="tg-disconnect-wrap" style="display:none;">
+            <button class="btn btn-secondary btn-danger" id="btn-tg-disconnect">Odpojit Telegram</button>
           </div>
         </div>
       </div>
 
-      <div class="dark-card" id="settings-behavior-card">
-        <h2>⚙️ Chování aplikace</h2>
-        <div class="settings-toggle-list" style="margin-top:12px;">
-          <div class="mem-row settings-toggle-row">
-            <span class="mem-row-label">Živá kamera při focení jídla</span>
-            <button type="button" class="mem-toggle ui-pref-toggle" data-pref="liveCamera" role="switch" aria-checked="true">
-              <span class="mem-toggle-knob"></span>
-            </button>
+      <!-- ================= TAB 5: ÚČET & DATA ================= -->
+      <div class="settings-tab-pane" data-spane="account">
+        <div class="dark-card">
+          <h2>Účet &amp; Cloud</h2>
+          <p style="color:var(--text-2); font-size:14px; margin-top:10px; margin-bottom:14px;">
+            Přihlášen jako: <strong id="display-username" style="color:#fff;">—</strong>
+          </p>
+          <button class="btn btn-secondary" id="btn-sync-cloud">Synchronizovat s cloudem</button>
+          <div style="height:10px;"></div>
+          <button class="btn btn-danger" id="btn-logout">Odhlásit se</button>
+        </div>
+
+        <div class="dark-card">
+          <h2>Záloha &amp; Export dat</h2>
+          <p style="color:var(--text-2); font-size:13px; margin-top:6px; margin-bottom:14px;">
+            Stáhni si kompletní JSON zálohu jídelníčku, vah a plánů nebo ji obnov ze souboru.
+          </p>
+          <button class="btn btn-secondary" id="btn-export-json" type="button">Exportovat všechna data (JSON)</button>
+          <div style="height:10px;"></div>
+          <input type="file" id="input-import-json" accept="application/json,.json" style="display:none;">
+          <button class="btn btn-secondary" id="btn-import-json" type="button">Importovat zálohu ze souboru</button>
+        </div>
+
+        <div id="ios-update-check-row" class="dark-card" style="display:none;">
+          <h2>iOS Aplikace</h2>
+          <div style="margin-top:12px;">
+            <button class="btn btn-secondary" id="btn-check-update">Zkontrolovat aktualizace</button>
+            <button class="btn btn-secondary" id="btn-check-liveactivity" style="margin-top:10px;">Otestovat Live Activity</button>
           </div>
-          <div class="mem-row settings-toggle-row">
-            <span class="mem-row-label">Kompaktní seznam jídel</span>
-            <button type="button" class="mem-toggle ui-pref-toggle" data-pref="compactMeals" role="switch" aria-checked="false">
-              <span class="mem-toggle-knob"></span>
-            </button>
+        </div>
+
+        <div class="dark-card danger-card">
+          <h2 style="color:var(--danger)">Nebezpečná zóna</h2>
+          <div style="margin-top:14px;">
+            <button class="btn btn-danger" id="btn-reset-data">Smazat všechna data</button>
           </div>
         </div>
-      </div>
 
-      <div class="dark-card">
-        <h2>👤 Účet</h2>
-        <p style="color:var(--text-2); font-size:14px; margin-top:10px; margin-bottom:14px;">
-          Přihlášen jako: <strong id="display-username" style="color:var(--brand-1);">—</strong>
-        </p>
-        <button class="btn btn-secondary" id="btn-sync-cloud">☁️ Synchronizovat s cloudem</button>
-        <div style="height:10px;"></div>
-        <button class="btn btn-danger" id="btn-logout">Odhlásit se</button>
-      </div>
-
-
-      <div class="dark-card">
-        <h2>🤖 AI Kouč</h2>
-        <p style="color:var(--text-2); font-size:14px; margin-top:10px; margin-bottom:14px;">
-          Chytrý asistent, který vidí celý tvůj profil, plán, jídelníček, historii vah i kalorie — a poradí ti s tréninkem i výživou.
-        </p>
-        <button class="btn btn-primary" id="btn-open-coach">💬 Otevřít AI Kouče</button>
-      </div>
-
-      <div class="dark-card">
-        <h2>Telegram Kouč</h2>
-        <p style="color:var(--text-2); font-size:14px; margin-top:10px; margin-bottom:14px;">
-          Chatuj s koučem přímo přes Telegram — vidí tvá data a jídlo v reálném čase. Každé ráno ti pošle check-in.
-        </p>
-        <div id="tg-connected-status" style="display:none; background:var(--bg-2); border-radius:10px; padding:12px; margin-bottom:14px; font-size:14px; color:#ffffff; font-weight:600;">
-          Propojeno s Telegramem
+        <div style="text-align:center; margin:20px 0 10px; font-size:12px; color:var(--text-3); font-weight:500;">
+          Verze: 3.1.2 (Cache v85)
         </div>
-        <div id="tg-code-box" style="display:none; background:var(--bg-2); border-radius:10px; padding:14px; margin-bottom:14px;">
-          <div style="font-size:13px; color:var(--text-2); margin-bottom:8px;">Otevri bota a tap Start (odkaz nize):</div>
-          <div id="tg-code-display" style="font-family:monospace; font-size:22px; font-weight:700; text-align:center; letter-spacing:4px; color:#fff; margin-bottom:12px;"></div>
-          <a id="tg-bot-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary" style="display:block; text-align:center; text-decoration:none;">Otevrit Telegram bota</a>
-          <div style="height:8px;"></div>
-          <button class="btn btn-secondary" id="btn-tg-verify">Overit spojeni</button>
-          <div style="font-size:12px; color:var(--text-3); margin-top:8px; text-align:center;">Kod plati 15 minut</div>
-        </div>
-        <div id="tg-connect-wrap">
-          <button class="btn btn-secondary" id="btn-tg-connect">Pripojit Telegram</button>
-        </div>
-        <div id="tg-disconnect-wrap" style="display:none;">
-          <button class="btn btn-secondary btn-danger" id="btn-tg-disconnect">Odpojit Telegram</button>
-        </div>
-      </div>
-
-      <div class="dark-card">
-        <h2>🧠 Paměť AI Kouče</h2>
-        <p style="color:var(--text-2); font-size:14px; margin-top:10px; margin-bottom:14px;">
-          Kouč si pamatuje vaše konverzace a fakta o vás. Tady je můžeš spravovat.
-        </p>
-
-        <div class="mem-row">
-          <span class="mem-row-label">Zapamatování</span>
-          <button type="button" id="btn-toggle-coach-memory" class="mem-toggle" role="switch" aria-checked="true">
-            <span class="mem-toggle-knob"></span>
-          </button>
-        </div>
-
-        <div id="coach-memory-stats" style="color:var(--text-3); font-size:13px; margin:12px 0 4px;">
-          Uloženo 0 zpráv z konverzace
-        </div>
-
-        <div style="margin-top:16px;">
-          <label style="font-size:13px; color:var(--text-2); font-weight:600;">Co si má Kouč pamatovat o tobě</label>
-          <div style="display:flex; gap:8px; margin-top:8px;">
-            <input type="text" id="coach-memory-input" placeholder="Např. Jsem vegetarián, cíl zhubnout 5 kg…"
-                   style="flex:1; padding:12px 14px; border-radius:10px; background:var(--bg-input); border:0.5px solid var(--sep-strong); color:#fff; font-size:14px;">
-            <button class="btn btn-secondary" id="btn-add-coach-memory" style="width:auto; margin:0; padding:0 16px;">Přidat</button>
-          </div>
-          <div id="coach-memory-list" style="margin-top:12px; display:flex; flex-direction:column; gap:8px;"></div>
-        </div>
-
-        <div style="height:14px;"></div>
-        <button class="btn btn-secondary" id="btn-restart-onboarding">Nastavit plán znovu s koučem</button>
-        <div style="height:10px;"></div>
-        <button class="btn btn-secondary btn-danger" id="btn-clear-coach-history">Smazat všechny chaty</button>
-      </div>
-
-      <div class="dark-card danger-card">
-        <h2 style="color:var(--color-danger)">Nebezpečná zóna</h2>
-        <div style="margin-top:14px;">
-          <button class="btn btn-danger" id="btn-reset-data">Smazat všechna data</button>
-        </div>
-      </div>
-
-      <div id="ios-update-check-row" style="display:none; margin-top:16px;">
-        <button class="btn btn-secondary" id="btn-check-update">Zkontrolovat aktualizace</button>
-        <button class="btn btn-secondary" id="btn-check-liveactivity" style="margin-top:10px;">Otestovat Live Activity</button>
-      </div>
-
-      <div style="text-align:center; margin:20px 0 10px; font-size:12px; color:var(--text-3); font-weight:500;">
-        Verze: 3.1.2 (Cache v85)
       </div>
     </section>
 

@@ -21,6 +21,9 @@ Poslední update: **2026-12-03**, verze appky **3.1.2** (Monochrome Glass L01 + 
 - **W01 Exact Sketch Glass Workout Screen** (`app.js`, `theme.css`, `motion-spring.js`):
   - Opraven horní `safe-area-inset-top` (tlačítka `+`, čas `15:09` a `✕` už neleží přes systémové hodiny ani baterii) a skrytí nativního `UnionTabView` při aktivním `#session-overlay`.
   - Dvě skleněná pole nahoře (`[Průhledný cvik ve skle]` + `[Název cviku & 👑 Best PR]`) a pod nimi přetahovatelný akordeon cviků s `≡` (drag & reorder) a rozbalenými pilulkami sérií (`1.`, `2.`, `3.`).
+- **Oprava tab baru a Kouče + Velké tabované Nastavení** (`index.html`, `app.js`, `theme.css`, `motion-spring.js`, `NativeTabBarController.swift`):
+  - Opraveno otevírání/zavírání AI Kouče z `UnionTabView` (`window.openCoach` / `window.closeCoach` byly lokální uvnitř `DOMContentLoaded` a `#coach-modal` používá třídu `.active`, ne `.open`). Nativní i webový tab bar se teď při otevřeném Kouči okamžitě schová (aby nepřekrýval odesílací řádek) a po zavření Kouče se vrátí na předchozí aktivní záložku.
+  - Nastavení (`#screen-settings`) přepracováno do 5 skleněných tabů (`Vzhled`, `Cíle & Jídlo`, `Trénink`, `AI Kouč`, `Účet & Data`) s více než 25 nastaveními včetně intenzity bluru, velikosti písma, předvoleb maker, výchozí pauzy, kroku váhy, stylu kouče a JSON exportu/importu zálohy.
 
 ### Novinka (2026-10-26) — FitAI Coach MCP Server (Model Context Protocol)
 - Do repozitáře přidán plnohodnotný standardní **MCP Server** (mcp/server.js, mcp/client.js, mcp/tools.js, mcp/README.md) pro externí AI kouče (Claude Desktop, Cursor, IronGains i jakéhokoliv MCP klienta).

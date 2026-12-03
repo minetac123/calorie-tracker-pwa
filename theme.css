@@ -68,9 +68,11 @@ input, textarea, [contenteditable="true"], .coach-bubble, .ses-chat-bubble {
   z-index: 1;
 }
 
-/* Nativní iOS 26 UnionTabView nebo aktivní trénink skryje HTML bottom-nav */
+/* Nativní iOS 26 UnionTabView nebo aktivní trénink/kouč/focení skryje HTML bottom-nav */
 body.native-tab-bar .bottom-nav,
-body.session-active .bottom-nav {
+body.session-active .bottom-nav,
+body.coach-active .bottom-nav,
+body.fls-active .bottom-nav {
   display: none !important;
 }
 body.native-tab-bar .app-screen {
@@ -676,16 +678,25 @@ body.native-tab-bar .app-screen {
 }
 
 /* ==========================================================================
-   FOOD LOG SHEET, MODALS & AI KOUČ
+   FOOD LOG SHEET, MODALS & AI KOUČ (SAFE-AREA + KEYBOARD FIX)
    ========================================================================== */
 #fls-sheet,
 .fls-sheet-inner,
 #coach-modal .coach-sheet,
+#coach-modal .coach-content,
 .modal-overlay .modal-content {
   background: rgba(12, 12, 15, 0.94) !important;
   border-top: 1px solid var(--glass-border-strong) !important;
   backdrop-filter: blur(28px) !important;
   -webkit-backdrop-filter: blur(28px) !important;
+}
+
+#coach-modal .coach-content {
+  padding-top: max(12px, env(safe-area-inset-top, 20px)) !important;
+  padding-bottom: max(14px, env(safe-area-inset-bottom, 16px)) !important;
+}
+#coach-modal .coach-input-row {
+  padding-bottom: max(10px, env(safe-area-inset-bottom, 10px)) !important;
 }
 
 .coach-bubble.user {
@@ -715,8 +726,48 @@ input:focus, textarea:focus, select:focus {
 }
 
 /* ==========================================================================
-   NASTAVENÍ — ROZLOŽENÍ HOMEPAGE, PŘEPÍNAČE & PURE OLED REŽIM
+   NASTAVENÍ — SKLENĚNÉ TABY, ROZLOŽENÍ HOMEPAGE, PŘEPÍNAČE & PURE OLED REŽIM
    ========================================================================== */
+.settings-tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  padding: 2px 2px 14px;
+  margin-bottom: 6px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.settings-tabs-bar::-webkit-scrollbar {
+  display: none;
+}
+.settings-tab-pill {
+  flex-shrink: 0;
+  padding: 9px 15px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-spec);
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.settings-tab-pill.active {
+  background: rgba(255, 255, 255, 0.93);
+  color: #000000;
+  border-color: #FFFFFF;
+  font-weight: 600;
+}
+.settings-tab-pane {
+  display: none;
+}
+.settings-tab-pane.active {
+  display: block;
+}
+
 .settings-sub-label {
   font-size: 12.5px;
   font-weight: 600;
@@ -742,6 +793,49 @@ html.theme-oled {
 }
 body.theme-oled::before {
   display: none !important;
+}
+
+/* Intenzita skla (Blur) */
+body.blur-soft .dark-card,
+body.blur-soft .activity-rings-area,
+body.blur-soft .macros-section,
+body.blur-soft .meal-card {
+  backdrop-filter: blur(10px) saturate(120%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(120%) !important;
+}
+body.blur-deep .dark-card,
+body.blur-deep .activity-rings-area,
+body.blur-deep .macros-section,
+body.blur-deep .meal-card {
+  backdrop-filter: blur(36px) saturate(170%) !important;
+  -webkit-backdrop-filter: blur(36px) saturate(170%) !important;
+}
+
+/* Velikost písma / hustota */
+html.scale-compact {
+  font-size: 14.5px;
+}
+html.scale-large {
+  font-size: 17px;
+}
+
+/* Skrytí prázdných chodů na Homepage */
+body.hide-empty-meals .meal-group.is-empty {
+  display: none !important;
+}
+
+/* Skrytí GIF siluety nebo PR korunky ve Workoutu */
+body.hide-workout-gif .wk-hero-split {
+  grid-template-columns: 1fr !important;
+}
+body.hide-workout-gif .wk-gif-glass {
+  display: none !important;
+}
+body.hide-workout-pr .wk-pr-row {
+  display: none !important;
+}
+body.disable-ring-tilt .rings-wrapper {
+  transform: none !important;
 }
 
 body.compact-meals .meal-card.category-header {
