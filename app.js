@@ -1939,13 +1939,16 @@ function initFoodLogSheet() {
         + `Uživatel požaduje tuto úpravu: "${request}". `
         + `Aplikuj změnu, přepočítej hmotnosti i nutriční hodnoty a vrať CELÝ aktualizovaný seznam jako type "text_result".`;
       const data = await callGeminiAPI(prompt, null);
-      const newItems = data.items || [];
+      const newItems = (Array.isArray(data.items) && data.items.length > 0)
+        ? data.items
+        : (data.choices && data.choices[0] && Array.isArray(data.choices[0].items) ? data.choices[0].items : []);
       if (newItems.length === 0) {
         showToast('AI nevrátila žádné položky.');
       } else {
         flsItems = attachBaseValues(JSON.parse(JSON.stringify(newItems)));
         refineInput.value = '';
         renderDetectedStage();
+        showToast('Upraveno ✓');
       }
     } catch (err) {
       showToast('Úprava selhala: ' + err.message);
