@@ -102,10 +102,10 @@ public class FitAIBridgeViewController: CAPBridgeViewController {
     private func dispatchTabToWeb(index: Int) {
         let js: String
         switch index {
-        case 0: js = "window.closeCoach && window.closeCoach(); window.switchAppScreen && window.switchAppScreen('screen-dashboard');"
-        case 1: js = "window.closeCoach && window.closeCoach(); window.switchAppScreen && window.switchAppScreen('screen-plan');"
-        case 2: js = "window.openCoach && window.openCoach();"
-        case 3: js = "window.closeCoach && window.closeCoach(); window.switchAppScreen && window.switchAppScreen('screen-settings');"
+        case 0: js = "window.switchAppScreen && window.switchAppScreen('screen-dashboard');"
+        case 1: js = "window.switchAppScreen && window.switchAppScreen('screen-plan');"
+        case 2: js = "window.switchAppScreen && window.switchAppScreen('screen-coach');"
+        case 3: js = "window.switchAppScreen && window.switchAppScreen('screen-settings');"
         default: return
         }
         DispatchQueue.main.async {
@@ -114,7 +114,7 @@ public class FitAIBridgeViewController: CAPBridgeViewController {
     }
 
     private func dispatchPlusToWeb() {
-        let js = "window.closeCoach && window.closeCoach(); if (window.openFoodLogSheet) { window.openFoodLogSheet(); } else if (window.switchAppScreen) { window.switchAppScreen('screen-add'); }"
+        let js = "if (window.openFoodLogSheet) { window.openFoodLogSheet(); } else if (window.switchAppScreen) { window.switchAppScreen('screen-add'); }"
         DispatchQueue.main.async {
             self.bridge?.webView?.evaluateJavaScript(js, completionHandler: nil)
         }

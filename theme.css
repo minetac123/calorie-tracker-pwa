@@ -678,12 +678,10 @@ body.native-tab-bar .app-screen {
 }
 
 /* ==========================================================================
-   FOOD LOG SHEET, MODALS & AI KOUČ (SAFE-AREA + KEYBOARD FIX)
+   FOOD LOG SHEET, MODALS & FULL-PAGE AI KOUČ (#screen-coach)
    ========================================================================== */
 #fls-sheet,
 .fls-sheet-inner,
-#coach-modal .coach-sheet,
-#coach-modal .coach-content,
 .modal-overlay .modal-content {
   background: rgba(12, 12, 15, 0.94) !important;
   border-top: 1px solid var(--glass-border-strong) !important;
@@ -691,12 +689,79 @@ body.native-tab-bar .app-screen {
   -webkit-backdrop-filter: blur(28px) !important;
 }
 
-#coach-modal .coach-content {
-  padding-top: max(12px, env(safe-area-inset-top, 20px)) !important;
-  padding-bottom: max(14px, env(safe-area-inset-bottom, 16px)) !important;
+#screen-coach.app-screen.active {
+  display: flex !important;
+  flex-direction: column;
+  height: 100dvh;
+  padding: 0 !important;
+  overflow: hidden;
 }
-#coach-modal .coach-input-row {
-  padding-bottom: max(10px, env(safe-area-inset-bottom, 10px)) !important;
+.coach-page-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding-top: max(12px, env(safe-area-inset-top, 16px));
+  padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+}
+.coach-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px 12px;
+  border-bottom: 1px solid var(--glass-hair);
+  flex-shrink: 0;
+}
+.coach-page-title {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text-1);
+}
+.coach-head-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--bg-card-strong);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-spec);
+  color: var(--text-1);
+  font-size: 17px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+#screen-coach .coach-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+}
+#screen-coach .coach-input-row {
+  background: rgba(18, 18, 22, 0.78) !important;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--glass-border) !important;
+  border-radius: 999px !important;
+  margin: 4px 14px 4px;
+  padding: 6px 8px 6px 10px !important;
+}
+#screen-coach .coach-input-row input {
+  background: transparent !important;
+  border: none !important;
+  padding: 8px 10px !important;
+}
+#screen-coach #coach-send {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.93) !important;
+  color: #000000 !important;
+}
+#screen-coach #coach-send svg {
+  stroke: #000000 !important;
 }
 
 .coach-bubble.user {

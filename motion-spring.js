@@ -126,14 +126,11 @@
       const addActive = document.getElementById('screen-add')?.classList.contains('active');
       const flsEl = document.getElementById('fls-sheet');
       const flsOpen = !!(flsEl && (flsEl.classList.contains('open') || flsEl.classList.contains('active')));
-      const coachEl = document.getElementById('coach-modal');
-      const coachOpen = !!(coachEl && (coachEl.classList.contains('active') || coachEl.classList.contains('open')));
       const sesEl = document.getElementById('session-overlay') || document.getElementById('workout-session');
       const sesOpen = !!(sesEl && (sesEl.classList.contains('active') || sesEl.classList.contains('open')));
 
-      const shouldShow = !loginActive && !addActive && !flsOpen && !coachOpen && !sesOpen;
+      const shouldShow = !loginActive && !addActive && !flsOpen && !sesOpen;
       document.body.classList.toggle('session-active', sesOpen);
-      document.body.classList.toggle('coach-active', coachOpen);
       document.body.classList.toggle('fls-active', flsOpen);
       if (shouldShow !== lastVisible) {
         lastVisible = shouldShow;
@@ -141,9 +138,9 @@
       }
 
       let tab = null;
-      if (coachOpen) tab = 'coach';
-      else if (document.getElementById('screen-dashboard')?.classList.contains('active')) tab = 'dashboard';
+      if (document.getElementById('screen-dashboard')?.classList.contains('active')) tab = 'dashboard';
       else if (document.getElementById('screen-plan')?.classList.contains('active')) tab = 'plan';
+      else if (document.getElementById('screen-coach')?.classList.contains('active')) tab = 'coach';
       else if (document.getElementById('screen-settings')?.classList.contains('active')) tab = 'settings';
 
       if (tab && tab !== lastTab) {

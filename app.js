@@ -2442,11 +2442,6 @@ function initNavigation() {
   }
   
   function switchScreen(targetScreenId, tabType) {
-    if (typeof closeCoach === 'function' && document.getElementById('coach-modal')?.classList.contains('active')) {
-      document.getElementById('coach-modal').classList.remove('active');
-      document.body.classList.remove('coach-active');
-      hideCoachChatList();
-    }
     // Update Tab active states
     tabs.forEach(t => t.classList.remove('active'));
     
@@ -2468,6 +2463,13 @@ function initNavigation() {
           renderDashboard();
         } else if (targetScreenId === 'screen-plan') {
           renderPlanScreen();
+        } else if (targetScreenId === 'screen-coach') {
+          if (typeof hideCoachChatList === 'function') hideCoachChatList();
+          if (typeof activeCoachChat === 'undefined' || !activeCoachChat) {
+            if (typeof newCoachChat === 'function') newCoachChat();
+          } else if (typeof renderActiveCoachChat === 'function') {
+            renderActiveCoachChat();
+          }
         } else if (targetScreenId === 'screen-history') {
           showHistoryTab(tabType || 'meals');
           renderHistory();
@@ -3776,8 +3778,8 @@ async function syncFromCloud(opts) {
       refreshAllFavorites();
       // If the coach is open, re-point the active chat to the synced copy and
       // refresh the list (the array objects were just replaced).
-      const coachModal = document.getElementById('coach-modal');
-      if (coachModal && coachModal.classList.contains('active')) {
+      const coachScreen = document.getElementById('screen-coach');
+      if (coachScreen && coachScreen.classList.contains('active')) {
         if (activeCoachChat) {
           const synced = getCoachChats().find((c) => c.id === activeCoachChat.id);
           if (synced) { activeCoachChat = synced; renderActiveCoachChat(); }
@@ -5613,37 +5615,14 @@ function renderCoachMemorySettings() {
 }
 
 function openCoach() {
-  const modal = document.getElementById('coach-modal');
-  if (!modal) return;
-  modal.classList.add('active');
-  document.body.classList.add('coach-active');
-  const navCoach = document.getElementById('nav-coach');
-  if (navCoach) {
-    document.querySelectorAll('.nav-item').forEach((t) => t.classList.remove('active'));
-    navCoach.classList.add('active');
+  if (typeof window.switchAppScreen === 'function') {
+    window.switchAppScreen('screen-coach');
   }
-  hideCoachChatList();
-  newCoachChat(); // a fresh chat every time the coach is opened
-  setTimeout(() => {
-    const input = document.getElementById('coach-input');
-    if (input) input.focus();
-  }, 250);
 }
 
 function closeCoach() {
-  const modal = document.getElementById('coach-modal');
-  if (modal) modal.classList.remove('active');
-  document.body.classList.remove('coach-active');
-  hideCoachChatList();
-  const activeScreen = document.querySelector('.app-screen.active');
-  const screenName = activeScreen ? activeScreen.id.replace('screen-', '') : 'dashboard';
-  document.querySelectorAll('.nav-item').forEach((t) => {
-    t.classList.toggle('active', t.getAttribute('data-screen') === screenName);
-  });
-  const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NativeTabBar;
-  if (plugin) {
-    plugin.setVisible({ visible: true }).catch(() => {});
-    plugin.setActiveTab({ tab: screenName }).catch(() => {});
+  if (typeof window.switchAppScreen === 'function') {
+    window.switchAppScreen('screen-dashboard');
   }
 }
 
@@ -6290,23 +6269,22 @@ function renderCoachActionCard(action) {
 
 function initCoachHandlers() {
   const openBtn = document.getElementById('btn-open-coach');
-  const navCoachBtn = document.getElementById('nav-coach');
   const closeBtn = document.getElementById('btn-close-coach');
   const chatsBtn = document.getElementById('btn-coach-chats');
   const newChatBtn = document.getElementById('btn-new-coach-chat');
+  const newChatTopBtn = document.getElementById('btn-new-coach-chat-top');
   const chatlistScrim = document.getElementById('coach-chatlist-scrim');
   const sendBtn = document.getElementById('coach-send');
   const input = document.getElementById('coach-input');
-  const modal = document.getElementById('coach-modal');
   const attachBtn = document.getElementById('coach-attach');
   const imageInput = document.getElementById('coach-image-input');
   const imageRemove = document.getElementById('coach-image-remove');
 
   if (openBtn) openBtn.addEventListener('click', openCoach);
-  if (navCoachBtn) navCoachBtn.addEventListener('click', openCoach);
   if (closeBtn) closeBtn.addEventListener('click', closeCoach);
   if (chatsBtn) chatsBtn.addEventListener('click', toggleCoachChatList);
   if (newChatBtn) newChatBtn.addEventListener('click', newCoachChat);
+  if (newChatTopBtn) newChatTopBtn.addEventListener('click', newCoachChat);
   if (chatlistScrim) chatlistScrim.addEventListener('click', hideCoachChatList);
   if (sendBtn) sendBtn.addEventListener('click', sendCoachMessage);
   if (attachBtn && imageInput) {
@@ -6320,12 +6298,6 @@ function initCoachHandlers() {
   if (input) {
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); sendCoachMessage(); }
-    });
-  }
-  // Tap outside the sheet to dismiss.
-  if (modal) {
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) closeCoach();
     });
   }
 
