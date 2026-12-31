@@ -1,4 +1,7 @@
 {
+  "buildCommand": "echo skip-vercel-build",
+  "installCommand": "npm install --omit=dev",
+  "outputDirectory": ".",
   "cleanUrls": true,
   "functions": {
     "api/*.js": { "maxDuration": 60 }

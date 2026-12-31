@@ -2459,8 +2459,8 @@ function initFoodLogSheet() {
         if (currentRun !== flsRunId) return;
 
         if (aiData && aiData.items && aiData.items.length > 0) {
-          flsItems = aiData.items;
-          renderFlsDetected(aiData);
+          flsItems = attachBaseValues(JSON.parse(JSON.stringify(aiData.items)));
+          renderDetectedStage();
           showStage('detected');
         } else {
           showStage('empty');

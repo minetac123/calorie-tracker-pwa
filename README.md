@@ -36,8 +36,7 @@ Rozhraní i kouč mluví česky.
 ## Jak to rozjet
 
 Potřebuješ účet na [Vercelu](https://vercel.com) a klíč pro
-[Google Gemini API](https://aistudio.google.com/apikey). Oboje má free tier,
-který na osobní použití bohatě stačí.
+[DeepSeek API](https://platform.deepseek.com/api_keys).
 
 ```bash
 git clone https://github.com/minetac123/calorie-tracker-pwa.git
@@ -52,7 +51,7 @@ npm install
    Vercel proměnné `KV_REST_API_URL` a `KV_REST_API_TOKEN` nastaví sám.
 
 **3. Nastav proměnné prostředí** — v *Settings → Environment Variables* doplň
-   aspoň `COACH_API_KEY`. Kompletní seznam s vysvětlením je v
+   aspoň `DEEPSEEK_API_KEY`. Kompletní seznam s vysvětlením je v
    [`.env.example`](.env.example).
 
 **4. Deploy.** Appku si pak v telefonu přidej na plochu, ať běží jako PWA.

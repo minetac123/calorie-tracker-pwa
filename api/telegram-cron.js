@@ -10,9 +10,7 @@ const { kvGet } = require('./_lib/store');
 const { getTelegramIndex, sendMessage } = require('./_lib/telegram');
 const { detectSignals } = require('./_lib/signals');
 const { timingSafeEqualStr } = require('./_lib/auth');
-
-const COACH_API_KEY = process.env.COACH_API_KEY || process.env.GEMINI_API_KEY || '';
-const COACH_MODEL = process.env.COACH_MODEL || 'gemini-2.5-flash';
+const { isConfigured, chatCompletion, responseText } = require('./_lib/deepseek');
 // Trimmed because a mobile paste into the Vercel dashboard can pick up a
 // trailing newline that is invisible and unfixable from the UI. The secret's
 // actual content still has to match exactly.
@@ -33,6 +31,10 @@ module.exports = async function handler(req, res) {
 
   const index = await getTelegramIndex();
   if (!index || index.length === 0) return res.status(200).json({ sent: 0 });
+  if (!isConfigured()) {
+    console.error('Cron: chybí DEEPSEEK_API_KEY');
+    return res.status(503).json({ error: 'AI není nakonfigurováno' });
+  }
 
   // Czech local date so it matches the keys the app stores logs under.
   let today;
@@ -76,32 +78,20 @@ JAK PSÁT:
 - žádné motivační fráze typu "makej dál" nebo "jen tak dál"
 - nevymýšlej si žádná další čísla ani fakta, máš jen tohle`;
 
-      const payload = {
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.8, maxOutputTokens: 200, thinkingConfig: { thinkingBudget: 0 } }
-      };
-
       let reply = null;
-      for (const model of [COACH_MODEL, 'gemini-flash-latest']) {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 10000);
-        try {
-          const gResp = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${COACH_API_KEY}`,
-            { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: ctrl.signal }
-          );
-          clearTimeout(timer);
-          if (gResp.ok) {
-            const gData = await gResp.json();
-            const cand = gData && gData.candidates && gData.candidates[0];
-            if (cand && cand.content && Array.isArray(cand.content.parts)) {
-              reply = cand.content.parts.map((p) => p.text || '').join('').trim();
-            }
-            if (reply) break;
-          }
-        } catch (e) {
-          clearTimeout(timer);
-        }
+      try {
+        const data = await chatCompletion({
+          messages: [
+            { role: 'system', content: prompt },
+            { role: 'user', content: 'Napiš tu jednu zprávu.' }
+          ],
+          temperature: 0.8,
+          maxTokens: 200,
+          timeoutMs: 12000
+        });
+        reply = responseText(data).trim();
+      } catch (e) {
+        console.error(`Cron: AI chyba pro ${username}:`, e.message);
       }
 
       if (reply) {

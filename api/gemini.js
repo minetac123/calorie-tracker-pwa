@@ -1,12 +1,66 @@
 // DeepSeek ("Depřík") proxy for the food-analysis flow. Keeps the API key server-side
-// (set DEEPSEEK_API_KEY, COACH_API_KEY, or GEMINI_API_KEY in Vercel).
+// (set DEEPSEEK_API_KEY — or COACH_API_KEY pointing at a DeepSeek key — in Vercel).
 // Translates incoming Google Gemini format requests from the client into OpenAI-compatible
 // DeepSeek Chat Completions format, calls deepseek-flash, and translates the response back
 // to Gemini format so the frontend requires zero changes.
+//
+// The one exception is the photo-editing path ("nano banana"): DeepSeek cannot
+// generate images, so an explicit __model of gemini-2.5-flash-image is forwarded
+// to Google when GEMINI_API_KEY is configured.
 const { extractUsername } = require('./_lib/auth');
+const {
+  isConfigured,
+  geminiContentsToMessages,
+  toGeminiResponse,
+  chatCompletion
+} = require('./_lib/deepseek');
 
-const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY || process.env.COACH_API_KEY || process.env.GEMINI_API_KEY || '';
-const DEEPSEEK_MODEL = 'deepseek-flash';
+const GEMINI_IMAGE_MODEL = 'gemini-2.5-flash-image';
+
+function messageText(messages) {
+  return messages.map((m) => {
+    if (typeof m.content === 'string') return m.content;
+    if (Array.isArray(m.content)) return m.content.map((p) => p.text || '').join('\n');
+    return '';
+  }).join('\n');
+}
+
+async function forwardGeminiImageRequest(payload) {
+  const key = process.env.GEMINI_API_KEY || '';
+  if (!key) {
+    const err = new Error('Generování upravené fotky vyžaduje Gemini; focení jídla ale běží na Depříkovi.');
+    err.status = 503;
+    throw err;
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 48000);
+  try {
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_IMAGE_MODEL}:generateContent?key=${key}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: ctrl.signal
+      }
+    );
+    const body = await resp.text();
+    if (!resp.ok) {
+      const err = new Error(`Gemini obrázek selhal (${resp.status})`);
+      err.status = resp.status;
+      throw err;
+    }
+    try {
+      return JSON.parse(body);
+    } catch (e) {
+      const err = new Error('Gemini vrátil neplatnou odpověď.');
+      err.status = 502;
+      throw err;
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -23,102 +77,63 @@ module.exports = async function handler(req, res) {
     return res.status(401).json({ error: { message: 'Nepřihlášen' } });
   }
 
-  if (!DEEPSEEK_API_KEY) {
-    return res.status(500).json({ error: { message: 'AI není nakonfigurováno (chybí DEEPSEEK_API_KEY).' } });
-  }
-
   const payload = req.body;
   if (!payload || typeof payload !== 'object') {
     return res.status(400).json({ error: { message: 'Chybí data požadavku' } });
   }
 
+  const requestedModel = payload.__model;
   delete payload.__model;
 
-  // Translate Gemini payload format to DeepSeek (OpenAI) messages format
-  const messages = [];
-
-  if (payload.systemInstruction && payload.systemInstruction.parts) {
-    const sysText = payload.systemInstruction.parts.map(p => p.text).filter(Boolean).join('\n');
-    if (sysText) {
-      messages.push({ role: 'system', content: sysText });
+  if (requestedModel) {
+    if (requestedModel !== GEMINI_IMAGE_MODEL) {
+      return res.status(400).json({ error: { message: 'Nepodporovaný model' } });
+    }
+    try {
+      const data = await forwardGeminiImageRequest(payload);
+      return res.status(200).json(data);
+    } catch (err) {
+      console.error('Gemini image proxy error:', err.message);
+      return res.status(err.status === 503 ? 503 : 502).json({ error: { message: err.message } });
     }
   }
 
-  if (payload.contents && Array.isArray(payload.contents)) {
-    for (const content of payload.contents) {
-      const role = content.role === 'model' ? 'assistant' : 'user';
-      const contentParts = [];
-      if (content.parts && Array.isArray(content.parts)) {
-        for (const part of content.parts) {
-          if (part.text) {
-            contentParts.push({ type: 'text', text: part.text });
-          } else if (part.inlineData) {
-            const { mimeType, data } = part.inlineData;
-            contentParts.push({
-              type: 'image_url',
-              image_url: { url: `data:${mimeType};base64,${data}` }
-            });
-          }
-        }
-      }
-      if (contentParts.length > 0) {
-        messages.push({
-          role,
-          content: contentParts.length === 1 && contentParts[0].type === 'text' ? contentParts[0].text : contentParts
-        });
-      }
-    }
+  if (!isConfigured()) {
+    return res.status(500).json({ error: { message: 'AI není nakonfigurováno (chybí DEEPSEEK_API_KEY).' } });
   }
 
-  const dsPayload = {
-    model: DEEPSEEK_MODEL,
-    messages: messages,
-    response_format: { type: 'json_object' }
-  };
+  const messages = geminiContentsToMessages(payload.systemInstruction, payload.contents);
+  if (!messages.length) {
+    return res.status(400).json({ error: { message: 'Chybí obsah požadavku' } });
+  }
 
-  const deadline = Date.now() + 27000;
-  const ctrl = new AbortController();
-  const timeoutMs = Math.min(25000, deadline - Date.now());
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const gen = payload.generationConfig || {};
+  const wantsJson = gen.response_mime_type === 'application/json' ||
+    gen.responseMimeType === 'application/json' ||
+    /\bjson\b/i.test(messageText(messages));
+
+  // DeepSeek refuses response_format json_object unless the prompt itself
+  // mentions "json". All current callers want JSON but one of the meal-check
+  // prompts only describes the shape, so make that contract explicit here.
+  if (wantsJson && !/\bjson\b/i.test(messageText(messages))) {
+    const note = 'Odpověz pouze validním JSON objektem.';
+    const sys = messages.find((m) => m.role === 'system');
+    if (sys) sys.content = `${sys.content}\n\n${note}`;
+    else messages.unshift({ role: 'system', content: note });
+  }
 
   try {
-    const resp = await fetch('https://api.deepseek.com/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${DEEPSEEK_API_KEY}`
-      },
-      body: JSON.stringify(dsPayload),
-      signal: ctrl.signal
+    const data = await chatCompletion({
+      messages,
+      responseFormat: wantsJson ? 'json_object' : undefined,
+      temperature: typeof gen.temperature === 'number' ? gen.temperature : undefined,
+      maxTokens: gen.maxOutputTokens || gen.max_output_tokens || 4096,
+      timeoutMs: 25000
     });
-    clearTimeout(timer);
-
-    if (!resp.ok) {
-      const errText = await resp.text().catch(() => '');
-      console.error('DeepSeek API error:', resp.status, errText.slice(0, 300));
-      return res.status(resp.status).json({ error: { message: `DeepSeek chyba: ${resp.status}` } });
-    }
-
-    const dsData = await resp.json();
-    const resultText = dsData.choices?.[0]?.message?.content || '';
-
-    // Wrap back into Google Gemini response structure so client app.js parsing remains untouched
-    const geminiResponse = {
-      candidates: [
-        {
-          content: {
-            parts: [
-              { text: resultText }
-            ]
-          }
-        }
-      ]
-    };
-
-    return res.status(200).json(geminiResponse);
+    return res.status(200).json(toGeminiResponse(data));
   } catch (error) {
-    clearTimeout(timer);
-    console.error('DeepSeek proxy error:', error);
-    return res.status(502).json({ error: { message: 'Depřík služba nedostupná: ' + error.message } });
+    console.error('DeepSeek proxy error:', error.message);
+    const status = error.status === 500 ? 500 : 502;
+    return res.status(status).json({ error: { message: error.message || 'Depřík služba nedostupná' } });
   }
 };

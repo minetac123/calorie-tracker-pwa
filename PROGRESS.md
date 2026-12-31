@@ -4,7 +4,15 @@ Tenhle soubor je pro mě (Claude) i pro tebe, kdybys pokračoval v jiném
 nástroji (Antigravity apod.) a nová session nebude mít kontext z chatu.
 Aktualizuju ho průběžně, ne jen na konci.
 
-Poslední update: **2026-12-31**, verze appky **3.1.2** (Branch `feature/lidar-sandbox`, přechod na Depříka / DeepSeek v `api/gemini.js`).
+Poslední update: **2026-12-31**, verze appky **3.1.3** (Branch `main`, kompletní přechod na Depříka / DeepSeek + oprava Vercel buildu).
+
+### Novinka (2026-12-31) — Dokončený přechod na Depříka (DeepSeek) + oprava Vercelu
+- **Sdílený DeepSeek adaptér** (`api/_lib/deepseek.js`): `deepseek-chat` (non-thinking alias Flashu), překlad Gemini tool schémat do OpenAI JSON Schema, obrázky (`inlineData` → `image_url`), JSON mód a mapování chyb. `DEEPSEEK_MODEL` jde přebít.
+- **AI Kouč** (`api/chat.js`): celý tool loop (101 nástrojů včetně search_web, mini apps, session, stats, food ops) přepsaný z Gemini function calling na OpenAI-compatible `tool_calls` + `role:"tool"` zprávy. Ověřeno reálně: text, obrázek, `log_food`, `set_targets` i týdenní summary.
+- **AI přehled a Telegram** (`api/overview.js`, `api/telegram.js`, `api/telegram-cron.js`): přepnuto na DeepSeek. Telegram hlasovky na Depříkovi nejdou (DeepSeek neumí audio) → bot to řekne; fotky jídla jdou dál.
+- **Volitelný Gemini fallback**: `GEMINI_API_KEY` se používá už jen pro `search_web` (Google Search grounding) a úpravu fotek v meal-checku (`__model: gemini-2.5-flash-image`). Bez něj appka funguje, jen search_web vrátí „nepovedlo se“ a úprava fotky řekne, že potřebuje Gemini.
+- **LiDAR fix** (`app.js`): po úspěšném skenu se volalo neexistující `renderFlsDetected()`; teď `renderDetectedStage()` + `attachBaseValues`, takže výsledek se zobrazí a jde upravit/uložit.
+- **Vercel build fix** (`vercel.json`): od commitu 074999b (přidán `package.json` `build` skript pro Capacitor) Vercel automaticky pouštěl `npm run build` a hledal výstup `public/`, takže **všechny deploye od 31. 8. 2026 padaly** a produkce zůstala na 2.39.1. Teď Vercel build přeskočí (`echo skip-vercel-build`), nainstaluje jen produkční závislosti a servíruje root jako statický web.
 
 ### Novinka (2026-12-31) — Nativní iOS LiDAR Volume Scanner Plugin
 - **NativeLidarPlugin & LidarScannerViewController** (`ios/App/App/NativeLidarPlugin.swift`, `NativeLidarPlugin.m`, `LidarScannerViewController.swift`):

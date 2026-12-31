@@ -12,8 +12,8 @@ spoléhá.
 
 ## Co je tenhle projekt
 
-FitAI — česká PWA na sledování kalorií a tréninků s AI koučem (Gemini
-function calling). Čistý HTML/CSS/JS bez frameworku a bez bundleru,
+FitAI — česká PWA na sledování kalorií a tréninků s AI koučem (DeepSeek /
+Depřík, OpenAI-compatible function calling). Čistý HTML/CSS/JS bez frameworku a bez bundleru,
 Vercel serverless backend, Upstash Redis storage. Má i Telegram bota a
 sideloadovanou iOS appku (Capacitor), postavenou přes GitHub Actions.
 
@@ -34,7 +34,7 @@ sideloadovanou iOS appku (Capacitor), postavenou přes GitHub Actions.
 - **Nepiš komentáře co kód dělá** — jen proč, když to není zjevné z kódu
   samotného. Kodebase tenhle styl důsledně dodržuje (komentáře v
   češtině, vysvětlují WHY, ne WHAT).
-- **Nikdy neukládej API klíče do kódu.** GEMINI_API_KEY a další žijí jen
+- **Nikdy neukládej API klíče do kódu.** DEEPSEEK_API_KEY a další žijí jen
   ve Vercel env vars. Repo je veřejné (open source).
 
 ## Kde co je

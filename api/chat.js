@@ -1,4 +1,7 @@
-// AI coach with real Gemini function calling.
+// AI coach with real function calling. The model runs on DeepSeek ("Depřík"),
+// which exposes an OpenAI-compatible tool-calling interface; the tools in
+// _lib/ are still declared in the older Gemini schema and are converted by
+// _lib/deepseek.js.
 //
 // This replaces the older [[ACTION]] text-marker approach: the model now gets
 // actual tools that mutate the user's profile, targets, workout plan and meal
@@ -12,6 +15,12 @@
 // an `action` in the same shape, so a client running stale cached JS keeps
 // working. The Telegram bot has its own handler and is unaffected.
 const { extractUsername } = require('./_lib/auth');
+const {
+  isConfigured: isDeepSeekConfigured,
+  modelName: deepSeekModelName,
+  toolsToOpenAI,
+  chatCompletion: deepSeekChat
+} = require('./_lib/deepseek');
 const { fmtFood } = require('./_lib/coach');
 const {
   TOOL_DECLARATIONS, applyTool, emptyPlanState, fillMealWeek,
@@ -37,8 +46,12 @@ const READ_ONLY_TOOL_NAMES = new Set([
   'suggest_warmup_sets', 'get_measurements_trend', 'list_facts', 'get_profile_summary'
 ]);
 
-const COACH_API_KEY = process.env.COACH_API_KEY || process.env.GEMINI_API_KEY || '';
-const COACH_MODEL = process.env.COACH_MODEL || 'gemini-2.5-flash';
+const DEEPSEEK_MODEL = deepSeekModelName();
+const DEEPSEEK_MODELS = [...new Set([DEEPSEEK_MODEL, 'deepseek-chat', 'deepseek-flash'])];
+// Google Search grounding has no DeepSeek equivalent. It stays available only
+// when a dedicated Gemini key exists; otherwise search_web reports failure and
+// the coach falls back to estimating (and says so).
+const GEMINI_SEARCH_KEY = process.env.GEMINI_API_KEY || '';
 
 const MAX_TOOL_ROUNDS = 6;
 
@@ -726,109 +739,115 @@ Neukládej nálady ani jednorázovky ("dneska jsem unavený").
 Dnes je ${ctx.todayDate} (${DAY_CZ[ctx.todayKey]}), čas ${ctx.nowTime || 'neznámý'}.`;
 }
 
-// Models tried in order. If the primary is overloaded, unavailable or just
-// returns nothing usable, the next one takes over instead of failing the turn.
-const MODEL_CHAIN = [...new Set([COACH_MODEL, 'gemini-flash-latest', 'gemini-2.5-flash-lite'])];
-
-// One Gemini call. Returns the parsed response or null.
-async function callGemini(model, payload, timeoutMs) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${COACH_API_KEY}`;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+// One DeepSeek call. Returns the parsed response or null.
+async function callDeepSeekModel(model, messages, tools, timeoutMs) {
   try {
-    const resp = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: ctrl.signal
+    return await deepSeekChat({
+      model,
+      messages,
+      tools,
+      temperature: 0.7,
+      maxTokens: 8192,
+      timeoutMs
     });
-    if (!resp.ok) {
-      const txt = await resp.text().catch(() => '');
-      console.error(`Gemini ${model}: ${resp.status} ${txt.slice(0, 200)}`);
-      return null;
-    }
-    return await resp.json();
   } catch (e) {
-    console.error(`Gemini ${model} failed:`, e.name === 'AbortError' ? 'timeout' : e.message);
+    console.error(`DeepSeek ${model} failed:`, e.message);
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
-// Google Search grounding. Runs as its OWN request with no functionDeclarations:
-// mixing search with function calling is not reliably supported across Gemini
-// versions, and a separate call is guaranteed to work. Returns the answer text
-// plus the sources, so the coach can build a mini app from real data instead of
-// inventing a restaurant menu from training data.
-const SEARCH_MODELS = [...new Set([COACH_MODEL, 'gemini-flash-latest'])];
+// Walk the model chain until one returns something we can actually use (text
+// or a tool call). An empty 200 is a failure too — that is what a length
+// truncation looks like, and treating it as "nothing to say" used to kill the
+// coach mid-onboarding.
+async function callDeepSeekChain(messages, tools, deadline, label) {
+  let truncated = false;
+
+  for (const model of DEEPSEEK_MODELS) {
+    const remaining = deadline - Date.now();
+    if (remaining < 5000) break;
+
+    const data = await callDeepSeekModel(model, messages, tools, Math.min(28000, remaining));
+    if (!data) continue;
+
+    const choice = data.choices && data.choices[0];
+    const message = choice && choice.message;
+    const hasCalls = !!(message && Array.isArray(message.tool_calls) && message.tool_calls.length);
+    const hasText = !!(message && typeof message.content === 'string' && message.content.trim());
+    if (hasCalls || hasText) return { data, model, message, truncated: false };
+
+    console.error(`DeepSeek ${model} [${label}]: empty response, finish_reason=${choice && choice.finish_reason}`);
+    if (choice && choice.finish_reason === 'length') truncated = true;
+  }
+
+  return { data: null, model: null, message: null, truncated };
+}
+
+// Google Search grounding has no DeepSeek equivalent. It stays as an optional
+// helper for owners who still have GEMINI_API_KEY set (for web search and
+// meal-check image generation only); without it, search_web returns a clean
+// failure and the coach is told to label its numbers as estimates.
+const GEMINI_SEARCH_MODELS = [...new Set([process.env.GEMINI_SEARCH_MODEL || 'gemini-2.5-flash', 'gemini-flash-latest'])];
+
+async function callGeminiSearch(payload, timeoutMs) {
+  if (!GEMINI_SEARCH_KEY) return null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    for (const model of GEMINI_SEARCH_MODELS) {
+      if (timeoutMs < 3000) break;
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_SEARCH_KEY}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: ctrl.signal
+        }
+      );
+      if (!resp.ok) {
+        const txt = await resp.text().catch(() => '');
+        console.error(`Gemini search ${model}: ${resp.status} ${txt.slice(0, 200)}`);
+        continue;
+      }
+      return await resp.json();
+    }
+  } catch (e) {
+    console.error('Gemini search failed:', e.name === 'AbortError' ? 'timeout' : e.message);
+  } finally {
+    clearTimeout(timer);
+  }
+  return null;
+}
 
 async function groundedSearch(query, deadline) {
+  if (!GEMINI_SEARCH_KEY) return null;
   const payload = {
     contents: [{ role: 'user', parts: [{ text: query }] }],
     tools: [{ google_search: {} }],
     generationConfig: { temperature: 0.2, maxOutputTokens: 2048 }
   };
 
-  for (const model of SEARCH_MODELS) {
-    const remaining = deadline - Date.now();
-    if (remaining < 6000) break;
+  const remaining = deadline - Date.now();
+  if (remaining < 6000) return null;
+  const gData = await callGeminiSearch(payload, Math.min(20000, remaining));
+  if (!gData) return null;
 
-    const gData = await callGemini(model, payload, Math.min(20000, remaining));
-    if (!gData) continue;
-
-    const cand = gData.candidates && gData.candidates[0];
-    const parts = (cand && cand.content && Array.isArray(cand.content.parts)) ? cand.content.parts : [];
-    const text = parts.map((p) => (p && p.text) ? p.text : '').join('').trim();
-    if (!text) {
-      console.error(`Search ${model}: empty, finishReason=${cand && cand.finishReason}`);
-      continue;
-    }
-
-    const chunks = (cand.groundingMetadata && cand.groundingMetadata.groundingChunks) || [];
-    const sources = chunks
-      .map((c) => c && c.web ? { title: String(c.web.title || '').slice(0, 80), uri: String(c.web.uri || '').slice(0, 400) } : null)
-      .filter((x) => x && x.uri)
-      .slice(0, 6);
-
-    return { ok: true, text: text.slice(0, 4000), sources, model };
-  }
-  return null;
-}
-
-function partsOf(gData) {
-  const cand = gData && gData.candidates && gData.candidates[0];
-  return {
-    cand,
-    parts: (cand && cand.content && Array.isArray(cand.content.parts)) ? cand.content.parts : []
-  };
-}
-
-// Walk the model chain until one returns something we can actually use (text
-// or a function call). A response that came back 200 but empty counts as a
-// failure too — that is what a MAX_TOKENS truncation looks like, and silently
-// treating it as "the model had nothing to say" is how the coach used to die
-// mid-onboarding.
-async function callGeminiChain(payload, deadline, label) {
-  let truncated = false;
-
-  for (const model of MODEL_CHAIN) {
-    const remaining = deadline - Date.now();
-    if (remaining < 5000) break;
-
-    const gData = await callGemini(model, payload, Math.min(28000, remaining));
-    if (!gData) continue; // network/HTTP failure — already logged, try next
-
-    const { cand, parts } = partsOf(gData);
-    const usable = parts.some((p) => p && (p.functionCall || (p.text && p.text.trim())));
-    if (usable) return { gData, model, truncated: false };
-
-    const reason = cand && cand.finishReason;
-    console.error(`Gemini ${model} [${label}]: empty response, finishReason=${reason}`);
-    if (reason === 'MAX_TOKENS') truncated = true;
+  const cand = gData.candidates && gData.candidates[0];
+  const parts = (cand && cand.content && Array.isArray(cand.content.parts)) ? cand.content.parts : [];
+  const text = parts.map((p) => (p && p.text) ? p.text : '').join('').trim();
+  if (!text) {
+    console.error(`Search: empty, finishReason=${cand && cand.finishReason}`);
+    return null;
   }
 
-  return { gData: null, model: null, truncated };
+  const chunks = (cand.groundingMetadata && cand.groundingMetadata.groundingChunks) || [];
+  const sources = chunks
+    .map((c) => c && c.web ? { title: String(c.web.title || '').slice(0, 80), uri: String(c.web.uri || '').slice(0, 400) } : null)
+    .filter((x) => x && x.uri)
+    .slice(0, 6);
+
+  return { ok: true, text: text.slice(0, 4000), sources, model: 'gemini-search' };
 }
 
 module.exports = async function handler(req, res) {
@@ -840,8 +859,8 @@ module.exports = async function handler(req, res) {
 
   const username = await extractUsername(req.headers.authorization);
   if (!username) return res.status(401).json({ error: 'Nepřihlášen' });
-  if (!COACH_API_KEY) {
-    return res.status(500).json({ error: 'AI Kouč není nakonfigurován (chybí COACH_API_KEY / GEMINI_API_KEY).' });
+  if (!isDeepSeekConfigured()) {
+    return res.status(500).json({ error: 'AI Kouč není nakonfigurován (chybí DEEPSEEK_API_KEY).' });
   }
 
   try {
@@ -946,28 +965,34 @@ module.exports = async function handler(req, res) {
       ? onboardingPrompt(ctx)
       : (isWorkout ? workoutPrompt(ctx) : coachPrompt(ctx));
 
-    // Build the conversation.
-    const contents = [];
+    // Build the conversation as OpenAI-style messages for DeepSeek.
+    const messages = [];
+    if (systemInstruction) {
+      messages.push({ role: 'system', content: systemInstruction });
+    }
     if (Array.isArray(history)) {
       history.slice(-16).forEach((m) => {
         if (!m || !m.text) return;
-        contents.push({
-          role: m.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: m.text }]
+        messages.push({
+          role: m.role === 'assistant' ? 'assistant' : 'user',
+          content: m.text
         });
       });
     }
-    const userParts = [];
+    const userContent = [];
     if (message && message.trim()) {
-      userParts.push({ text: message });
+      userContent.push({ type: 'text', text: message });
     } else {
-      userParts.push({ text: '(uživatel poslal fotku jídla)' });
+      userContent.push({ type: 'text', text: '(uživatel poslal fotku jídla)' });
     }
     if (image) {
       const im = /^data:(image\/[a-zA-Z+]+);base64,(.+)$/.exec(image);
-      if (im) userParts.push({ inlineData: { mimeType: im[1], data: im[2] } });
+      if (im) userContent.push({ type: 'image_url', image_url: { url: image } });
     }
-    contents.push({ role: 'user', parts: userParts });
+    messages.push({
+      role: 'user',
+      content: userContent.length === 1 ? userContent[0].text : userContent
+    });
 
     // Onboarding has no food log to touch yet — only offer the plan tools.
     // During a workout the coach can restructure the session — but only when
@@ -984,15 +1009,7 @@ module.exports = async function handler(req, res) {
           .concat(BODY_TOOLS).concat(PREFS_TOOLS)
           .concat([SEARCH_TOOL, MEMORY_TOOL, HISTORY_TOOL]);
 
-    const basePayload = {
-      systemInstruction: { parts: [{ text: systemInstruction }] },
-      ...(activeTools.length ? { tools: [{ functionDeclarations: activeTools }] } : {}),
-      generationConfig: {
-        temperature: 0.7,
-        maxOutputTokens: 24576,
-        thinkingConfig: { thinkingBudget: 0 }
-      }
-    };
+    const openAITools = activeTools.length ? toolsToOpenAI(activeTools) : [];
 
     // ---- Tool loop: model calls tools, we apply them and feed results back ----
     const deadline = Date.now() + 55000;
@@ -1019,31 +1036,41 @@ module.exports = async function handler(req, res) {
       const remaining = deadline - Date.now();
       if (remaining < 5000) break;
 
-      const attempt = await callGeminiChain(
-        Object.assign({}, basePayload, { contents }),
-        deadline,
-        `round ${round}`
-      );
+      const attempt = await callDeepSeekChain(messages, openAITools, deadline, `round ${round}`);
 
-      if (!attempt.gData) {
+      if (!attempt.data) {
         // Every model came back unusable. If the reason was truncation, the
         // request itself was too big — tell the model to work in smaller
         // batches and give it another go rather than dropping the turn.
         if (attempt.truncated && shrinkRetries < 2) {
           shrinkRetries++;
           hitTokenLimit = true;
-          contents.push({
+          messages.push({
             role: 'user',
-            parts: [{ text: 'SYSTÉM: předchozí odpověď byla moc dlouhá a nevešla se do limitu. Rozděl práci na menší dávky — set_meal_plan volej vždy nanejvýš na 2 dny naráz (zbytek dogeneruješ dalším voláním) a piš stručněji.' }]
+            content: 'SYSTÉM: předchozí odpověď byla moc dlouhá a nevešla se do limitu. Rozděl práci na menší dávky — set_meal_plan volej vždy nanejvýš na 2 dny naráz (zbytek dogeneruješ dalším voláním) a piš stručněji.'
           });
           continue;
         }
         break;
       }
 
-      const { parts } = partsOf(attempt.gData);
-      const text = parts.map((p) => (p && p.text) ? p.text : '').join('').trim();
-      const calls = parts.filter((p) => p && p.functionCall).map((p) => p.functionCall);
+      const msg = attempt.message || {};
+      const text = (typeof msg.content === 'string' ? msg.content : '').trim();
+      const toolCalls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
+      const calls = toolCalls.map((tc) => {
+        let args = {};
+        try {
+          const parsed = JSON.parse((tc.function && tc.function.arguments) || '{}');
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) args = parsed;
+        } catch (e) {
+          console.error(`DeepSeek tool ${tc.function && tc.function.name}: invalid JSON arguments`);
+        }
+        return {
+          id: tc.id || `call_${Math.random().toString(36).slice(2)}`,
+          name: tc.function && tc.function.name,
+          args
+        };
+      }).filter((c) => c.name);
 
       if (!calls.length) {
         if (text) reply = text;
@@ -1051,7 +1078,8 @@ module.exports = async function handler(req, res) {
       }
 
       // Apply every requested tool and collect responses for the next turn.
-      const responseParts = [];
+      // Map by tool_call_id so replies can be emitted in the original order.
+      const toolResults = new Map();
 
       // Web searches need awaiting, so they run before the synchronous tools.
       for (const fc of calls) {
@@ -1078,7 +1106,7 @@ module.exports = async function handler(req, res) {
           }
         }
         console.log(`tool search_web -> ${result.ok ? 'ok' : 'FAIL'}`);
-        responseParts.push({ functionResponse: { name: fc.name, response: { result } } });
+        toolResults.set(fc.id, result);
       }
 
       calls.filter((fc) => fc.name !== 'search_web').forEach((fc) => {
@@ -1180,14 +1208,17 @@ module.exports = async function handler(req, res) {
         }
         if (result && result.ok) appliedTools.push({ name: fc.name, result });
         console.log(`tool ${fc.name} -> ${result && result.ok ? 'ok' : 'FAIL: ' + (result && result.error)}`);
-        responseParts.push({
-          functionResponse: { name: fc.name, response: { result } }
-        });
+        toolResults.set(fc.id, result);
       });
 
       // Echo the model's own turn back, then hand it the tool results.
-      contents.push({ role: 'model', parts: parts.filter((p) => p.functionCall || p.text) });
-      contents.push({ role: 'user', parts: responseParts });
+      messages.push({ role: 'assistant', content: text || '', tool_calls: toolCalls });
+      for (const fc of calls) {
+        const result = toolResults.has(fc.id)
+          ? toolResults.get(fc.id)
+          : { ok: false, error: 'Nástroj nevrátil výsledek.' };
+        messages.push({ role: 'tool', tool_call_id: fc.id, content: JSON.stringify(result) });
+      }
 
       // Keep any text the model produced alongside the calls as a fallback.
       if (text && !reply) reply = text;
@@ -1231,8 +1262,8 @@ module.exports = async function handler(req, res) {
 
     if (correction) {
       console.log(`Model claimed a ${correction.kind} without calling a tool — forcing a correction round`);
-      contents.push({ role: 'model', parts: [{ text: reply }] });
-      contents.push({ role: 'user', parts: [{ text: correction.note }] });
+      messages.push({ role: 'assistant', content: reply });
+      messages.push({ role: 'user', content: correction.note });
       reply = null;
       await runToolLoop();
 

@@ -10,9 +10,7 @@
 // today's numbers and returns two short strings.
 const { extractUsername } = require('./_lib/auth');
 const { fmtFood } = require('./_lib/coach');
-
-const COACH_API_KEY = process.env.COACH_API_KEY || process.env.GEMINI_API_KEY || '';
-const COACH_MODEL = process.env.COACH_MODEL || 'gemini-2.5-flash';
+const { isConfigured, chatCompletion, responseText } = require('./_lib/deepseek');
 
 const ACTIONS = ['workout', 'meals', 'add', 'session'];
 
@@ -86,7 +84,7 @@ module.exports = async function handler(req, res) {
 
   const username = await extractUsername(req.headers.authorization);
   if (!username) return res.status(401).json({ error: 'Nepřihlášen' });
-  if (!COACH_API_KEY) return res.status(500).json({ error: 'AI kouč není nakonfigurován' });
+  if (!isConfigured()) return res.status(500).json({ error: 'AI kouč není nakonfigurován (chybí DEEPSEEK_API_KEY)' });
 
   try {
     const { foodContext, workoutStatus, targets, calorieMode, memories, today, nowTime } = req.body || {};
@@ -101,41 +99,24 @@ module.exports = async function handler(req, res) {
       nowTime: (typeof nowTime === 'string' && /^\d{1,2}:\d{2}$/.test(nowTime)) ? nowTime : null
     });
 
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 9000);
-    let gResp;
+    let data;
     try {
-      gResp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${COACH_MODEL}:generateContent?key=${COACH_API_KEY}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: prompt }] },
-            contents: [{ role: 'user', parts: [{ text: 'Napiš přehled dneška.' }] }],
-            generationConfig: {
-              temperature: 0.6,
-              maxOutputTokens: 200,
-              thinkingConfig: { thinkingBudget: 0 },
-              responseMimeType: 'application/json'
-            }
-          }),
-          signal: ctrl.signal
-        }
-      );
-    } finally {
-      clearTimeout(timer);
-    }
-
-    if (!gResp || !gResp.ok) {
+      data = await chatCompletion({
+        messages: [
+          { role: 'system', content: prompt },
+          { role: 'user', content: 'Napiš přehled dneška jako JSON.' }
+        ],
+        responseFormat: 'json_object',
+        temperature: 0.6,
+        maxTokens: 200,
+        timeoutMs: 12000
+      });
+    } catch (err) {
+      console.error('Overview AI error:', err.message);
       return res.status(200).json({ success: false, reason: 'model' });
     }
 
-    const gData = await gResp.json();
-    const cand = gData && gData.candidates && gData.candidates[0];
-    const raw = (cand && cand.content && Array.isArray(cand.content.parts))
-      ? cand.content.parts.map((p) => (p && p.text) ? p.text : '').join('')
-      : '';
+    const raw = responseText(data);
 
     const parsed = parseOverview(raw);
     if (!parsed || !parsed.text) {

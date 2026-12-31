@@ -17,9 +17,14 @@ const {
   clearPendingAction,
   getFileAsInlinePart
 } = require('./_lib/telegram');
+const {
+  isConfigured: isDeepSeekConfigured,
+  modelName: deepSeekModelName,
+  chatCompletion: deepSeekChat,
+  responseText
+} = require('./_lib/deepseek');
 
-const COACH_API_KEY = process.env.COACH_API_KEY || process.env.GEMINI_API_KEY || '';
-const COACH_MODEL = process.env.COACH_MODEL || 'gemini-2.5-flash';
+const DEEPSEEK_MODEL = deepSeekModelName();
 
 // Stable production URL for the Telegram Mini App. Vercel sets
 // VERCEL_PROJECT_PRODUCTION_URL (no scheme) on its own; APP_DOMAIN is the
@@ -161,7 +166,7 @@ function getTelegramChat(userData) {
   return chat;
 }
 
-// ---- Gemini call (mirrors api/chat.js logic, text-only) ----
+// ---- DeepSeek call (mirrors api/chat.js logic, text-only) ----
 
 async function callCoach(message, history, foodContext, memories, mediaPart) {
   const today = getTodayStr();
@@ -170,63 +175,45 @@ async function callCoach(message, history, foodContext, memories, mediaPart) {
     : 'Žádná uložená fakta.';
 
   const systemInstruction = buildSystemInstruction({
-    memBlock, foodContext, todayDate: today, viewDate: today, nowTime: getNowTimeStr(), coachModel: COACH_MODEL
+    memBlock, foodContext, todayDate: today, viewDate: today, nowTime: getNowTimeStr(), coachModel: DEEPSEEK_MODEL
   });
 
-  const contents = [];
+  const messages = [{ role: 'system', content: systemInstruction }];
   if (Array.isArray(history)) {
     history.slice(-12).forEach((m) => {
       if (!m || !m.text) return;
-      contents.push({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.text }] });
+      messages.push({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.text });
     });
   }
-  const userParts = [{ text: message }];
-  if (mediaPart) userParts.push({ inlineData: mediaPart });
-  contents.push({ role: 'user', parts: userParts });
+  const userContent = [{ type: 'text', text: message }];
+  if (mediaPart && /^image\//.test(mediaPart.mimeType || '')) {
+    userContent.push({
+      type: 'image_url',
+      image_url: { url: `data:${mediaPart.mimeType};base64,${mediaPart.data}` }
+    });
+  }
+  messages.push({ role: 'user', content: mediaPart ? userContent : message });
 
-  const modelChain = [...new Set([COACH_MODEL, 'gemini-flash-latest', 'gemini-2.5-flash-lite'])];
-  const deadline = Date.now() + 20000;
-
-  let gResp = null;
-  let succeeded = false;
-  for (const model of modelChain) {
+  const models = [...new Set([DEEPSEEK_MODEL, 'deepseek-chat', 'deepseek-flash'])];
+  const deadline = Date.now() + 24000;
+  for (const model of models) {
     const remaining = deadline - Date.now();
     if (remaining < 3000) break;
-
-    const genConfig = { temperature: 0.7, maxOutputTokens: 1024 };
-    if (/^gemini-2\.5/.test(model) || model === 'gemini-flash-latest') {
-      genConfig.thinkingConfig = { thinkingBudget: 0 };
-    }
-
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), Math.min(11000, remaining));
     try {
-      gResp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${COACH_API_KEY}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: systemInstruction }] }, contents, generationConfig: genConfig }),
-          signal: ctrl.signal
-        }
-      );
+      const data = await deepSeekChat({
+        model,
+        messages,
+        temperature: 0.7,
+        maxTokens: 1024,
+        timeoutMs: Math.min(16000, remaining)
+      });
+      const text = responseText(data).trim();
+      if (text) return text;
     } catch (e) {
-      clearTimeout(timer);
-      console.error(`Gemini ${model}:`, e.name === 'AbortError' ? 'timeout' : e.message);
-      continue;
+      console.error(`DeepSeek telegram ${model}:`, e.message);
     }
-    clearTimeout(timer);
-    if (gResp.ok) { succeeded = true; break; }
-    const txt = await gResp.text().catch(() => '');
-    console.error(`Gemini ${model}: ${gResp.status} ${txt.slice(0, 140)}`);
   }
-
-  if (!succeeded || !gResp || !gResp.ok) return null;
-
-  const gData = await gResp.json();
-  const cand = gData && gData.candidates && gData.candidates[0];
-  if (!cand || !cand.content || !Array.isArray(cand.content.parts)) return null;
-  return cand.content.parts.map((p) => (p && p.text) ? p.text : '').join('').trim() || null;
+  return null;
 }
 
 // Split the coach reply into separate short chat bubbles on the ||| delimiter,
@@ -507,7 +494,7 @@ module.exports = async function handler(req, res) {
   }
 
   if (text === '/verze' || text === '/version') {
-    const reply = `appka: FitAI ${APP_VERSION} (cache ${CACHE_VERSION})\nja: kouč na ${COACH_MODEL}`;
+    const reply = `appka: FitAI ${APP_VERSION} (cache ${CACHE_VERSION})\nja: kouč na ${DEEPSEEK_MODEL}`;
     const tgChat = getTelegramChat(userData);
     tgChat.messages.push({ role: 'user', text, ts: Date.now() });
     tgChat.messages.push({ role: 'assistant', text: reply, ts: Date.now() });
@@ -564,6 +551,10 @@ module.exports = async function handler(req, res) {
   } else if (hasVoice) {
     mediaPart = await getFileAsInlinePart(msg.voice.file_id, msg.voice.mime_type);
   }
+  if (mediaPart && /^audio\//.test(mediaPart.mimeType || '')) {
+    await sendMessage(chatId, 'hlasovky teď neumím — kouč běží na Depříkovi, který audio nezpracuje. napiš mi to prosím textem nebo pošli fotku jídla');
+    return res.status(200).end();
+  }
   const effectiveText = text || (hasPhoto ? '(uživatel poslal fotku jídla)' : hasVoice ? '(uživatel poslal hlasovku)' : '');
 
   const tgChat = getTelegramChat(userData);
@@ -573,6 +564,11 @@ module.exports = async function handler(req, res) {
   const memories = Array.isArray(userData.coachMemories)
     ? userData.coachMemories.map((m) => m.text || String(m)).filter(Boolean)
     : [];
+
+  if (!isDeepSeekConfigured()) {
+    await sendMessage(chatId, 'AI kouč není nakonfigurovaný (chybí DEEPSEEK_API_KEY)');
+    return res.status(200).end();
+  }
 
   const rawReply = await callCoach(effectiveText, tgChat.messages.slice(0, -1).slice(-20), foodContext, memories, mediaPart);
 
