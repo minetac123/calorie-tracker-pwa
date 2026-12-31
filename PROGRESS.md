@@ -4,7 +4,13 @@ Tenhle soubor je pro mě (Claude) i pro tebe, kdybys pokračoval v jiném
 nástroji (Antigravity apod.) a nová session nebude mít kontext z chatu.
 Aktualizuju ho průběžně, ne jen na konci.
 
-Poslední update: **2026-12-31**, verze appky **3.1.6** (Branch `main`, LiDAR kreslí zelené tečky na to, co snímá).
+Poslední update: **2026-12-31**, verze appky **3.1.7** (Branch `main`, LiDAR kreslí zelenou drátěnou mřížku a výška stolu se odhaduje z mesh bodů).
+
+### Novinka (2026-12-31) — 3.1.7: viditelná LiDAR mřížka + výška stolu bez závislosti na ARPlaneAnchor
+- **Tečky se nevykreslily:** `SCNGeometryElement` s `.point` a `data: nil` se v ARSCNView vůbec nezobrazil (a `SCNMaterial.pointSize` neexistuje). Nahrazeno **zeleným drátěným modelem** z `ARMeshAnchor`: `SCNGeometry(meshGeometry:)` staví zdroj z `vertices.buffer` a indexy z `faces.buffer`, materiál `fillMode = .lines`, `lightingModel = .constant`, `readsFromDepthBuffer = false`, `writesToDepthBuffer = false`. Uzel se přidá do rootNode, `simdTransform = anchor.transform`, při `didUpdate` se přepíše a při `didRemove` smaže. Kreslí se tedy všechno, co LiDAR zachytí (stůl, předmět, okolí).
+- **Proč „nerozpoznává depth“:** výpočet objemu byl závislý na `ARPlaneAnchor` (`detectedTableHeight`), takže když se rovina nestihla detekovat (nebo chytila podlahu), body se zahodily a objem se neaktualizoval. Teď se výška stolu bere z **nejhustší 2cm vrstvy y-souřadnic mesh bodů do 2 m od kamery** (stůl = největší vodorovná plocha v záběru). Funguje bez detekce roviny.
+- **Objem se počítá ze všech `ARMeshAnchor` v aktuálním frame** (dřív zvlášť po kotvách, takže poslední kotva přepsala ostatní). Pásmo 1–45 cm nad odhadnutým stolem, koeficient 100, clamp 50–1500 ml. Po prvním výpočtu se stavový text přepne na „Skenuji předmět – zelená mřížka ukazuje, co LiDAR zachytil.“
+- **Ověřeno:** build 38e9e3c (3.1.6) prošel na `macos-26-intel` za 3 m 51 s; 3.1.6 release existuje. 3.1.7 navazuje.
 
 ### Novinka (2026-12-31) — 3.1.6: LiDAR vizualizace (tečky na skenovaném předmětu)
 - **Zelené tečky v AR scéně** (`LidarScannerViewController.swift`): pro každý `ARMeshAnchor` se staví `SCNGeometry` s `.point` primitivem (`SCNMaterial.pointSize = 6`) ze **stejných bodů, které vstupují do výpočtu objemu** (1–45 cm nad stolem, do 1,2 m od kamery). Uzel se při `didUpdate` přepisuje a při `didRemove` maže; před detekcí stolu se nic nekreslí.

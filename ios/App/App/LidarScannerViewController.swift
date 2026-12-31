@@ -12,11 +12,11 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
     private var cancelButton: UIButton!
     
     private var completion: (LidarScanResult) -> Void
-    private var detectedTableHeight: Float? = nil
     private var currentEstimatedVolumeMl: Int = 320
     private var detectedFoodDesc: String = "Skenovaný předmět na stole"
     private var userEditedVolume = false
-    private var dotNodes: [UUID: SCNNode] = [:]
+    private var meshNodes: [UUID: SCNNode] = [:]
+    private var scanStatusShown = false
     
     public init(completion: @escaping (LidarScanResult) -> Void) {
         self.completion = completion
@@ -93,7 +93,7 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
         
         let hintLabel = UILabel()
         hintLabel.translatesAutoresizingMaskIntoConstraints = false
-        hintLabel.text = "Zelené tečky ukazují, co LiDAR snímá. Objem můžeš přepsat (ml)."
+        hintLabel.text = "Zelená mřížka ukazuje, co LiDAR snímá (hloubku). Objem můžeš přepsat (ml)."
         hintLabel.textColor = UIColor.white.withAlphaComponent(0.55)
         hintLabel.font = UIFont.systemFont(ofSize: 12, weight: .regular)
         hintLabel.numberOfLines = 0
@@ -185,36 +185,48 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
     }
     
     public func renderer(_ renderer: SCNSceneRenderer, didAdd node: SCNNode, for anchor: ARAnchor) {
-        if let planeAnchor = anchor as? ARPlaneAnchor, planeAnchor.alignment == .horizontal {
-            let tableY = planeAnchor.transform.columns.3.y
-            detectedTableHeight = tableY
-            DispatchQueue.main.async {
-                self.statusLabel.text = "✅ Stůl detekován. Skenuji předmět – zelené tečky ukazují, co LiDAR snímá."
-            }
-        }
-        if let meshAnchor = anchor as? ARMeshAnchor {
-            handleMeshUpdate(meshAnchor)
-        }
+        guard let meshAnchor = anchor as? ARMeshAnchor else { return }
+        updateMeshOverlay(for: meshAnchor)
+        recomputeVolumeFromCurrentFrame()
     }
     
     public func renderer(_ renderer: SCNSceneRenderer, didUpdate node: SCNNode, for anchor: ARAnchor) {
-        if let meshAnchor = anchor as? ARMeshAnchor {
-            handleMeshUpdate(meshAnchor)
-        }
+        guard let meshAnchor = anchor as? ARMeshAnchor else { return }
+        updateMeshOverlay(for: meshAnchor)
+        recomputeVolumeFromCurrentFrame()
     }
     
     public func renderer(_ renderer: SCNSceneRenderer, didRemove node: SCNNode, for anchor: ARAnchor) {
-        if let meshAnchor = anchor as? ARMeshAnchor {
-            dotNodes[meshAnchor.identifier]?.removeFromParentNode()
-            dotNodes.removeValue(forKey: meshAnchor.identifier)
-        }
+        guard let meshAnchor = anchor as? ARMeshAnchor else { return }
+        meshNodes[meshAnchor.identifier]?.removeFromParentNode()
+        meshNodes.removeValue(forKey: meshAnchor.identifier)
     }
     
-    private func handleMeshUpdate(_ meshAnchor: ARMeshAnchor) {
-        let camera = currentCameraPosition()
-        let points = objectPoints(from: meshAnchor, camera: camera)
-        updateScanDots(for: meshAnchor, points: points)
-        computeVolume(from: points)
+    // ARSCNView na rozdíl od RealityKitu nemá .showSceneUnderstanding, takže si mesh
+    // (to, co LiDAR změří) kreslíme sami jako zelený drátěný model. Bodové primitivum
+    // se v ARSCNView vůbec nevykreslilo, proto jsou to trojúhelníky v režimu .lines.
+    private func updateMeshOverlay(for meshAnchor: ARMeshAnchor) {
+        let key = meshAnchor.identifier
+        let geometry = SCNGeometry(meshGeometry: meshAnchor.geometry)
+        let material = SCNMaterial()
+        material.diffuse.contents = UIColor(red: 0.1, green: 0.9, blue: 0.5, alpha: 1.0)
+        material.lightingModel = .constant
+        material.fillMode = .lines
+        material.transparency = 0.9
+        material.readsFromDepthBuffer = false
+        material.writesToDepthBuffer = false
+        geometry.materials = [material]
+        
+        let node: SCNNode
+        if let existing = meshNodes[key] {
+            node = existing
+        } else {
+            node = SCNNode()
+            sceneView.scene.rootNode.addChildNode(node)
+            meshNodes[key] = node
+        }
+        node.simdTransform = meshAnchor.transform
+        node.geometry = geometry
     }
     
     private func currentCameraPosition() -> SIMD3<Float>? {
@@ -222,10 +234,7 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
         return SIMD3<Float>(t.columns.3.x, t.columns.3.y, t.columns.3.z)
     }
     
-    // Vrátí světové pozice bodů, které skener považuje za skenovaný předmět: nad stolem
-    // (1–45 cm) a do 1,2 m od kamery, aby do objemu nespadly vzdálené stěny ve stejné výšce.
-    private func objectPoints(from meshAnchor: ARMeshAnchor, camera: SIMD3<Float>?) -> [SIMD3<Float>] {
-        guard let tableY = detectedTableHeight else { return [] }
+    private func worldPoints(from meshAnchor: ARMeshAnchor) -> [SIMD3<Float>] {
         let geometry = meshAnchor.geometry
         let vertices = geometry.vertices
         let vertexCount = vertices.count
@@ -233,75 +242,66 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
         let stride = vertices.stride
         let offset = vertices.offset
         var result: [SIMD3<Float>] = []
-        result.reserveCapacity(64)
-        
+        result.reserveCapacity(vertexCount)
         for i in 0..<vertexCount {
             // Vrcholy ARKitu jsou těsně za sebou (3 floaty = 12 B), SIMD3<Float> má ale
             // kvůli zarovnání 16 B, takže čtení po SIMD3 by se rozmazávalo přes sebe.
             let vertexPointer = pointer.advanced(by: offset + i * stride)
             let floats = vertexPointer.assumingMemoryBound(to: Float.self)
-            let vertex = SIMD3<Float>(floats[0], floats[1], floats[2])
-            let worldPos = meshAnchor.transform * simd_float4(vertex, 1.0)
-            let world = SIMD3<Float>(worldPos.x, worldPos.y, worldPos.z)
-            let height = world.y - tableY
-            
-            // Původní strop 15 cm odřezával vysoké předměty (lahev, sklenici); 45 cm
-            // pokryje i půllitrové a větší láhve, aniž by do objemu spadl strop místnosti.
-            if height > 0.01 && height < 0.45 {
-                if let cam = camera, simd_distance(world, cam) > 1.2 { continue }
-                result.append(world)
-            }
+            let local = SIMD3<Float>(floats[0], floats[1], floats[2])
+            let worldPos = meshAnchor.transform * simd_float4(local, 1.0)
+            result.append(SIMD3<Float>(worldPos.x, worldPos.y, worldPos.z))
         }
         return result
     }
     
-    private func updateScanDots(for meshAnchor: ARMeshAnchor, points: [SIMD3<Float>]) {
-        let key = meshAnchor.identifier
-        guard !points.isEmpty else {
-            dotNodes[key]?.removeFromParentNode()
-            dotNodes.removeValue(forKey: key)
-            return
+    private func recomputeVolumeFromCurrentFrame() {
+        guard let frame = sceneView.session.currentFrame, let camera = currentCameraPosition() else { return }
+        var nearby: [SIMD3<Float>] = []
+        for case let anchor as ARMeshAnchor in frame.anchors {
+            for p in worldPoints(from: anchor) where simd_distance(p, camera) <= 2.0 {
+                nearby.append(p)
+            }
         }
-        let vectors = points.map { SCNVector3(x: $0.x, y: $0.y, z: $0.z) }
-        let source = SCNGeometrySource(vertices: vectors)
-        let element = SCNGeometryElement(data: nil, primitiveType: .point, primitiveCount: vectors.count, bytesPerIndex: 0)
-        element.pointSize = 6
-        let geometry = SCNGeometry(sources: [source], elements: [element])
-        let material = SCNMaterial()
-        material.diffuse.contents = UIColor(red: 0.1, green: 0.9, blue: 0.5, alpha: 1.0)
-        material.lightingModel = .constant
-        material.readsFromDepthBuffer = true
-        material.writesToDepthBuffer = false
-        geometry.materials = [material]
+        guard nearby.count > 80 else { return }
         
-        let node: SCNNode
-        if let existing = dotNodes[key] {
-            node = existing
-        } else {
-            node = SCNNode()
-            sceneView.scene.rootNode.addChildNode(node)
-            dotNodes[key] = node
+        // Výška stolu se odhaduje z mesh samotného (nejhustší vrstva bodů v okolí = stůl),
+        // ne z ARPlaneAnchor: ten může chytit podlahu nebo se nestihnout vůbec detectnout.
+        var bins: [Int: (sum: Float, count: Int)] = [:]
+        for p in nearby {
+            let key = Int((p.y * 50).rounded()) // 2cm pásy výšky
+            var entry = bins[key] ?? (0, 0)
+            entry.sum += p.y
+            entry.count += 1
+            bins[key] = entry
         }
-        node.geometry = geometry
-    }
-    
-    private func computeVolume(from points: [SIMD3<Float>]) {
-        guard let tableY = detectedTableHeight, points.count > 50 else { return }
-        let pointsAboveTable = points.count
-        let totalHeightAboveTable = points.reduce(Float(0)) { $0 + ($1.y - tableY) }
-        let avgHeight = totalHeightAboveTable / Float(pointsAboveTable)
+        guard let tableBin = bins.max(by: { $0.value.count < $1.value.count }) else { return }
+        let tableY = tableBin.value.sum / Float(tableBin.value.count)
+        
+        let objectPoints = nearby.filter { p in
+            let h = p.y - tableY
+            // Původní strop 15 cm odřezával vysoké předměty (lahev, sklenici); 45 cm
+            // pokryje i půllitrové a větší láhve, aniž by do objemu spadl strop místnosti.
+            return h > 0.01 && h < 0.45
+        }
+        guard objectPoints.count > 50 else { return }
+        let avgHeight = objectPoints.reduce(Float(0)) { $0 + ($1.y - tableY) } / Float(objectPoints.count)
         // Původní koeficient 12000 dal už při 50 bodech přes 6 litrů, takže se
         // výsledek vždycky zastavil na stropu 1500 ml. 100 drží ~100 bodům (3 cm) ~300 ml.
-        let estimatedVolumeCc = Double(pointsAboveTable) * Double(avgHeight) * 100.0
+        let estimatedVolumeCc = Double(objectPoints.count) * Double(avgHeight) * 100.0
         let calculatedMl = max(50, min(1500, Int(estimatedVolumeCc)))
         
         currentEstimatedVolumeMl = calculatedMl
-        detectedFoodDesc = "Skenovaný předmět (LiDAR 3D mesh: \(pointsAboveTable) bodů)"
+        detectedFoodDesc = "Skenovaný předmět (LiDAR 3D mesh: \(objectPoints.count) bodů)"
         
         DispatchQueue.main.async {
             self.volumeLabel.text = "Odhad objemu z LiDARu: ~\(calculatedMl) ml"
             if !self.userEditedVolume && !self.volumeField.isFirstResponder {
                 self.volumeField.text = "\(calculatedMl)"
+            }
+            if !self.scanStatusShown {
+                self.scanStatusShown = true
+                self.statusLabel.text = "✅ Skenuji předmět – zelená mřížka ukazuje, co LiDAR zachytil."
             }
         }
     }
@@ -332,5 +332,28 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
         dismiss(animated: true) {
             self.completion(.success(volumeMl: finalMl, foodDescription: self.detectedFoodDesc, imageBase64: photoBase64))
         }
+    }
+}
+
+private extension SCNGeometry {
+    convenience init(meshGeometry: ARMeshGeometry) {
+        let vertices = meshGeometry.vertices
+        let faces = meshGeometry.faces
+        let vertexSource = SCNGeometrySource(
+            buffer: vertices.buffer,
+            vertexFormat: vertices.format,
+            semantic: .vertex,
+            vertexCount: vertices.count,
+            dataOffset: vertices.offset,
+            dataStride: vertices.stride
+        )
+        let faceData = Data(bytes: faces.buffer.contents(), count: faces.buffer.length)
+        let element = SCNGeometryElement(
+            data: faceData,
+            primitiveType: .triangles,
+            primitiveCount: faces.count,
+            bytesPerIndex: faces.bytesPerIndex
+        )
+        self.init(sources: [vertexSource], elements: [element])
     }
 }
