@@ -2443,18 +2443,27 @@ function initFoodLogSheet() {
   if (lidarPlugin && btnLidar) {
     btnLidar.style.display = 'inline-flex';
     btnLidar.addEventListener('click', async () => {
+      let res;
       try {
         showToast("Spouštím LiDAR 3D skener objemu...");
-        const res = await lidarPlugin.scanVolume();
-        const volumeMl = res.volumeMl || 300;
-        const foodDesc = res.foodDescription || "Talíř s jídlem";
+        res = await lidarPlugin.scanVolume();
+      } catch (err) {
+        console.error("LiDAR scan error:", err);
+        const msg = (err && err.message) ? String(err.message) : '';
+        showToast(msg.includes('zrušil') ? "LiDAR sken zrušen." : "LiDAR sken se nepovedl. Zkus to znovu.");
+        showStage('capture');
+        return;
+      }
+      const volumeMl = res.volumeMl || 300;
+      const foodDesc = res.foodDescription || "Talíř s jídlem";
 
-        stopFlsCamera();
-        showStage('analyzing');
-        const currentRun = ++flsRunId;
+      stopFlsCamera();
+      showStage('analyzing');
+      const currentRun = ++flsRunId;
 
-        const prompt = `Zde je nativní LiDAR 3D sken porce jídla z iPhone:\n- Detekovaný objekt / popis: ${foodDesc}\n- Naměřený přesný objem: ${volumeMl} ml.\n\nSpočti přesný rozpis kalorií, bílkovin, sacharidů a tuků pro toto jídlo o objemu ${volumeMl} ml. Vrať standardní JSON strukturu pro analýzu jídla.`;
+      const prompt = `Zde je nativní LiDAR 3D sken porce jídla z iPhone:\n- Detekovaný objekt / popis: ${foodDesc}\n- Naměřený přesný objem: ${volumeMl} ml.\n\nSpočti přesný rozpis kalorií, bílkovin, sacharidů a tuků pro toto jídlo o objemu ${volumeMl} ml. Vrať standardní JSON strukturu pro analýzu jídla.`;
 
+      try {
         const aiData = await callGeminiAPI(prompt, null);
         if (currentRun !== flsRunId) return;
 
@@ -2466,9 +2475,10 @@ function initFoodLogSheet() {
           showStage('empty');
         }
       } catch (err) {
-        console.error("LiDAR scan error:", err);
-        showToast("LiDAR sken zrušen nebo nedostupný.");
+        if (currentRun !== flsRunId) return;
+        console.error("LiDAR AI analysis error:", err);
         showStage('capture');
+        showToast(`Analýza jídla selhala: ${(err && err.message) || 'neznámá chyba'}`);
       }
     });
   }
@@ -3257,7 +3267,7 @@ Pokud rozpoznané jídlo odpovídá některému z těchto známých jídel uživ
   let resultText = resData.candidates?.[0]?.content?.parts?.[0]?.text;
   
   if (!resultText) {
-    throw new Error("Od Gemini API se nepodařilo získat žádný text.");
+    throw new Error("AI nevrátila žádný text. Zkus to znovu.");
   }
 
   // Sanitize Markdown JSON wrapping if any
@@ -3277,7 +3287,7 @@ Pokud rozpoznané jídlo odpovídá některému z těchto známých jídel uživ
     // Swap in saved values for foods the user already knows (not in leftover mode).
     return isLeftover ? parsed : applyKnownFoods(parsed);
   } catch (e) {
-    console.error("Neplatná JSON odpověď od Gemini: ", resultText);
+    console.error("Neplatná JSON odpověď od AI: ", resultText);
     throw new Error("AI odpověď se nepodařilo zpracovat jako JSON.");
   }
 }
@@ -3354,7 +3364,7 @@ function openReviewModal(geminiData) {
   } else {
     // Hide option selector if it is a text-only scan
     optionsContainer.style.display = 'none';
-    modalSubtitle.innerText = "Prověř a uprav položky, které Gemini AI rozpoznala:";
+    modalSubtitle.innerText = "Prověř a uprav položky, které AI rozpoznala:";
     
     // Use simple items array
     tempDetectedItems = attachBaseValues(JSON.parse(JSON.stringify(geminiData.items || [])));
@@ -3625,7 +3635,7 @@ function initFormHandlers() {
     const btnText = aiAnalyzeBtn.querySelector('.btn-text');
     const spinner = aiAnalyzeBtn.querySelector('.spinner');
     
-    btnText.innerText = "Analyzuji pomocí Gemini AI...";
+    btnText.innerText = "Analyzuji pomocí AI...";
     spinner.style.display = 'inline-block';
     
     try {
@@ -3637,7 +3647,7 @@ function initFormHandlers() {
     } finally {
       // Restore button state
       aiAnalyzeBtn.disabled = false;
-      btnText.innerText = "Analyzovat s Gemini AI";
+      btnText.innerText = "Analyzovat s AI";
       spinner.style.display = 'none';
     }
   });

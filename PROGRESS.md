@@ -4,7 +4,15 @@ Tenhle soubor je pro mě (Claude) i pro tebe, kdybys pokračoval v jiném
 nástroji (Antigravity apod.) a nová session nebude mít kontext z chatu.
 Aktualizuju ho průběžně, ne jen na konci.
 
-Poslední update: **2026-12-31**, verze appky **3.1.3** (Branch `main`, kompletní přechod na Depříka / DeepSeek + oprava Vercel buildu).
+Poslední update: **2026-12-31**, verze appky **3.1.4** (Branch `main`, LiDAR plugin konečně zkompilovaný v iOS targetu + oprava jeho odhadu objemu).
+
+### Novinka (2026-12-31) — 3.1.4: LiDAR plugin byl mimo Xcode target (proč „LiDAR nic nedělá“)
+- **Příčina:** `NativeLidarPlugin.swift`, `NativeLidarPlugin.m` a `LidarScannerViewController.swift` ležely jen na disku a **nebyly v `ios/App/App.xcodeproj/project.pbxproj`**, takže se do IPY vůbec nezkompilovaly. `register-native-plugins.js` je podle `.m` přidal do `packageClassList`, ale binárka `App` třídu `NativeLidarPlugin` neobsahovala (ověřeno rozborem IPY z release v3.1.3). JS plugin nenašel → tlačítko LiDAR zůstalo skryté a foťák dělal jen běžnou 2D analýzu.
+- **Fix:** všechny tři soubory doplněny do `PBXFileReference`, skupiny `App`, `PBXBuildFile` i `Sources` phase v `project.pbxproj`. `register-native-plugins.js` teď navíc ověřuje, že **každý `.swift`/`.m` v `ios/App/App/` je v `project.pbxproj` mezi Sources** — jinak CI build spadne.
+- **Oprava odhadu objemu** (`LidarScannerViewController.swift`): původní koeficient `12000` dal už při 50 bodech přes 6 litrů, takže výsledek byl vždy strop **1500 ml**; teď `100`. Vrcholy mesh se navíc čtou jako 3 po sobě jdoucí floaty (SIMD3<Float> má 16B zarovnání, ARKit striduje 12 B) a respektuje se `vertices.offset`.
+- **Chyby v LiDAR flow** (`app.js`): zrušený/nezdařený sken a selhání Depříka jsou oddělené; u selhání AI se ukáže skutečná hláška místo „LiDAR sken zrušen nebo nedostupný“.
+- **Přejmenované zbylé uživatelské texty** „Gemini“ → „AI / Depřík“ (tlačítko analyzovat, hlášky, meta popis, manifest), ať chyba nepůsobí jako Google chyba.
+- **Ověřeno:** `register-native-plugins.js` prošel, `check-version-sync` (3.1.4 / v87), `node --check app.js`. Ověření nové IPY (binárka obsahuje `NativeLidarPlugin`) a test na iPhonu viz release v3.1.4.
 
 ### Novinka (2026-12-31) — Dokončený přechod na Depříka (DeepSeek) + oprava Vercelu
 - **Sdílený DeepSeek adaptér** (`api/_lib/deepseek.js`): `deepseek-chat` (non-thinking alias Flashu), překlad Gemini tool schémat do OpenAI JSON Schema, obrázky (`inlineData` → `image_url`), JSON mód a mapování chyb. `DEEPSEEK_MODEL` jde přebít.

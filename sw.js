@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fitai-cache-v86';
+const CACHE_NAME = 'fitai-cache-v87';
 const ASSETS = [
   '/index.html',
   '/styles.css',

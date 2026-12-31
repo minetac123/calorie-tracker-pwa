@@ -28,6 +28,9 @@
 		A1B2C3D4E5F6001122334411 /* NativeTabBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6001122334401 /* NativeTabBarController.swift */; };
 		A1B2C3D4E5F6001122334412 /* NativeTabBarPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6001122334402 /* NativeTabBarPlugin.swift */; };
 		A1B2C3D4E5F6001122334413 /* NativeTabBarPlugin.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6001122334403 /* NativeTabBarPlugin.m */; };
+		A1B2C3D4E5F6001122334431 /* NativeLidarPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6001122334421 /* NativeLidarPlugin.swift */; };
+		A1B2C3D4E5F6001122334432 /* NativeLidarPlugin.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6001122334422 /* NativeLidarPlugin.m */; };
+		A1B2C3D4E5F6001122334433 /* LidarScannerViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6001122334423 /* LidarScannerViewController.swift */; };
 		E406CE1B58992363C4D752D4 /* SkipRestIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 434EAF9E2B9EF2CF63B49700 /* SkipRestIntent.swift */; };
 		3F9677C3886CA98BE725AC69 /* WorkoutActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED2CF206D2FE992D3F703136 /* WorkoutActivityAttributes.swift */; };
 		032D1463952661DED93AF960 /* SkipRestIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 434EAF9E2B9EF2CF63B49700 /* SkipRestIntent.swift */; };
@@ -84,6 +87,9 @@
 		A1B2C3D4E5F6001122334401 /* NativeTabBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTabBarController.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6001122334402 /* NativeTabBarPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTabBarPlugin.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6001122334403 /* NativeTabBarPlugin.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = NativeTabBarPlugin.m; sourceTree = "<group>"; };
+		A1B2C3D4E5F6001122334421 /* NativeLidarPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeLidarPlugin.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6001122334422 /* NativeLidarPlugin.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = NativeLidarPlugin.m; sourceTree = "<group>"; };
+		A1B2C3D4E5F6001122334423 /* LidarScannerViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LidarScannerViewController.swift; sourceTree = "<group>"; };
 		434EAF9E2B9EF2CF63B49700 /* SkipRestIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkipRestIntent.swift; sourceTree = "<group>"; };
 		860C6362BB90D0038B5E3547 /* WorkoutLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutLiveActivity.swift; sourceTree = "<group>"; };
 		C19950B2B2C3B35363737857 /* WorkoutDynamicIsland.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutDynamicIsland.swift; sourceTree = "<group>"; };
@@ -145,6 +151,9 @@
 				A1B2C3D4E5F6001122334401 /* NativeTabBarController.swift */,
 				A1B2C3D4E5F6001122334402 /* NativeTabBarPlugin.swift */,
 				A1B2C3D4E5F6001122334403 /* NativeTabBarPlugin.m */,
+				A1B2C3D4E5F6001122334421 /* NativeLidarPlugin.swift */,
+				A1B2C3D4E5F6001122334422 /* NativeLidarPlugin.m */,
+				A1B2C3D4E5F6001122334423 /* LidarScannerViewController.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -294,6 +303,9 @@
 				A1B2C3D4E5F6001122334411 /* NativeTabBarController.swift in Sources */,
 				A1B2C3D4E5F6001122334412 /* NativeTabBarPlugin.swift in Sources */,
 				A1B2C3D4E5F6001122334413 /* NativeTabBarPlugin.m in Sources */,
+				A1B2C3D4E5F6001122334431 /* NativeLidarPlugin.swift in Sources */,
+				A1B2C3D4E5F6001122334432 /* NativeLidarPlugin.m in Sources */,
+				A1B2C3D4E5F6001122334433 /* LidarScannerViewController.swift in Sources */,
 				E406CE1B58992363C4D752D4 /* SkipRestIntent.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

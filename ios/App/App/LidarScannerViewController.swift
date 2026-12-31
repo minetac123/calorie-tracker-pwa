@@ -168,10 +168,14 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
         var pointsAboveTable: Int = 0
         var totalHeightAboveTable: Float = 0.0
         let tableY = detectedTableHeight ?? 0.0
+        let offset = geometry.vertices.offset
         
         for i in 0..<vertexCount {
-            let vertexPointer = pointer.advanced(by: i * stride)
-            let vertex = vertexPointer.assumingMemoryBound(to: SIMD3<Float>.self).pointee
+            // VRCHOLY ARKitu jsou těsně za sebou (3 floaty = 12 B), SIMD3<Float> má ale
+            // kvůli zarovnání 16 B, takže čtení po SIMD3 by se rozmazávalo přes sebe.
+            let vertexPointer = pointer.advanced(by: offset + i * stride)
+            let floats = vertexPointer.assumingMemoryBound(to: Float.self)
+            let vertex = SIMD3<Float>(floats[0], floats[1], floats[2])
             let worldPos = meshAnchor.transform * simd_float4(vertex, 1.0)
             let y = worldPos.y
             
@@ -183,7 +187,9 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
         
         if pointsAboveTable > 50 {
             let avgHeight = totalHeightAboveTable / Float(pointsAboveTable)
-            let estimatedVolumeCc = Double(pointsAboveTable) * Double(avgHeight) * 12000.0
+            // Původní koeficient 12000 dal už při 50 bodech přes 6 litrů, takže se
+            // výsledek vždycky zastavil na stropu 1500 ml. 100 drží ~100 bodům (3 cm) ~300 ml.
+            let estimatedVolumeCc = Double(pointsAboveTable) * Double(avgHeight) * 100.0
             let calculatedMl = max(50, min(1500, Int(estimatedVolumeCc)))
             
             currentEstimatedVolumeMl = calculatedMl

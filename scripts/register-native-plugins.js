@@ -36,3 +36,17 @@ if (!config.packageClassList.includes('NativeTabBarPlugin') || !config.packageCl
   console.error('NativeTabBarPlugin nebo NativeLidarPlugin chybí v packageClassList — registrace pluginů selhala.');
   process.exit(1);
 }
+
+// Být jen na disku nestačí: soubor musí být v project.pbxproj mezi Sources, jinak
+// ho Xcode nezkompiluje a plugin v appce tiše chybí (tak zmizel NativeLidarPlugin ve 3.1.3).
+const pbxprojPath = path.join(APP_DIR, '..', 'App.xcodeproj', 'project.pbxproj');
+const pbxproj = fs.readFileSync(pbxprojPath, 'utf8');
+const sourceFiles = fs.readdirSync(APP_DIR).filter((f) => /\.(swift|m)$/.test(f));
+const notCompiled = sourceFiles.filter((f) => {
+  const escaped = f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return !new RegExp(`/\\*\\s*${escaped}\\s+in Sources\\s*\\*/`).test(pbxproj);
+});
+if (notCompiled.length) {
+  console.error('Tyto nativní soubory nejsou v Xcode targetu (project.pbxproj): ' + notCompiled.join(', '));
+  process.exit(1);
+}
