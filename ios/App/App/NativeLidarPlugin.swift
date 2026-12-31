@@ -28,11 +28,11 @@ public class NativeLidarPlugin: CAPPlugin, CAPBridgedPlugin {
 
             let scannerVC = LidarScannerViewController { result in
                 switch result {
-                case .success(let data):
+                case .success(let volumeMl, let foodDescription, let imageBase64):
                     call.resolve([
-                        "volumeMl": data.volumeMl,
-                        "foodDescription": data.foodDescription,
-                        "imageBase64": data.imageBase64,
+                        "volumeMl": volumeMl,
+                        "foodDescription": foodDescription,
+                        "imageBase64": imageBase64,
                         "simulated": false
                     ])
                 case .failure(let error):

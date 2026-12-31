@@ -265,11 +265,11 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
         let vectors = points.map { SCNVector3(x: $0.x, y: $0.y, z: $0.z) }
         let source = SCNGeometrySource(vertices: vectors)
         let element = SCNGeometryElement(data: nil, primitiveType: .point, primitiveCount: vectors.count, bytesPerIndex: 0)
+        element.pointSize = 6
         let geometry = SCNGeometry(sources: [source], elements: [element])
         let material = SCNMaterial()
         material.diffuse.contents = UIColor(red: 0.1, green: 0.9, blue: 0.5, alpha: 1.0)
         material.lightingModel = .constant
-        material.pointSize = 6
         material.readsFromDepthBuffer = true
         material.writesToDepthBuffer = false
         geometry.materials = [material]
