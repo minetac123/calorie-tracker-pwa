@@ -32,6 +32,7 @@ public class NativeLidarPlugin: CAPPlugin, CAPBridgedPlugin {
                     call.resolve([
                         "volumeMl": data.volumeMl,
                         "foodDescription": data.foodDescription,
+                        "imageBase64": data.imageBase64,
                         "simulated": false
                     ])
                 case .failure(let error):
@@ -60,7 +61,7 @@ public class NativeLidarPlugin: CAPPlugin, CAPBridgedPlugin {
 }
 
 public enum LidarScanResult {
-    case success(volumeMl: Int, foodDescription: String)
+    case success(volumeMl: Int, foodDescription: String, imageBase64: String)
     case failure(Error)
     case cancelled
 }

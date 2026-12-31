@@ -6,6 +6,7 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
     
     private var sceneView: ARSCNView!
     private var volumeLabel: UILabel!
+    private var volumeField: UITextField!
     private var statusLabel: UILabel!
     private var finishButton: UIButton!
     private var cancelButton: UIButton!
@@ -14,6 +15,7 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
     private var detectedTableHeight: Float? = nil
     private var currentEstimatedVolumeMl: Int = 320
     private var detectedFoodDesc: String = "Jídlo na talíři"
+    private var userEditedVolume = false
     
     public init(completion: @escaping (LidarScanResult) -> Void) {
         self.completion = completion
@@ -69,10 +71,40 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
         
         volumeLabel = UILabel()
         volumeLabel.translatesAutoresizingMaskIntoConstraints = false
-        volumeLabel.text = "Odhad objemu: -- ml"
+        volumeLabel.text = "Odhad objemu z LiDARu: -- ml"
         volumeLabel.textColor = UIColor(red: 0.1, green: 0.9, blue: 0.5, alpha: 1.0)
         volumeLabel.font = UIFont.systemFont(ofSize: 22, weight: .bold)
         topCard.addSubview(volumeLabel)
+        
+        // LiDAR měří jen orientačně (u vysokých lahví apod. podstřeluje), takže hodnotu
+        // necháme uživatele před odesláním na Depříka přepsat na skutečný objem.
+        volumeField = UITextField()
+        volumeField.translatesAutoresizingMaskIntoConstraints = false
+        volumeField.keyboardType = .numberPad
+        volumeField.textAlignment = .center
+        volumeField.textColor = .white
+        volumeField.font = UIFont.systemFont(ofSize: 22, weight: .bold)
+        volumeField.backgroundColor = UIColor.white.withAlphaComponent(0.12)
+        volumeField.layer.cornerRadius = 10
+        volumeField.text = "\(currentEstimatedVolumeMl)"
+        volumeField.addTarget(self, action: #selector(volumeEdited), for: .editingChanged)
+        topCard.addSubview(volumeField)
+        
+        let hintLabel = UILabel()
+        hintLabel.translatesAutoresizingMaskIntoConstraints = false
+        hintLabel.text = "Objem můžeš přepsat na skutečný (ml)."
+        hintLabel.textColor = UIColor.white.withAlphaComponent(0.55)
+        hintLabel.font = UIFont.systemFont(ofSize: 12, weight: .regular)
+        hintLabel.numberOfLines = 0
+        topCard.addSubview(hintLabel)
+        
+        let toolbar = UIToolbar()
+        toolbar.sizeToFit()
+        toolbar.items = [
+            UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
+            UIBarButtonItem(title: "Hotovo", style: .done, target: self, action: #selector(dismissKeyboard))
+        ]
+        volumeField.inputAccessoryView = toolbar
         
         let buttonStack = UIStackView()
         buttonStack.translatesAutoresizingMaskIntoConstraints = false
@@ -113,7 +145,16 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
             volumeLabel.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: 8),
             volumeLabel.leadingAnchor.constraint(equalTo: topCard.leadingAnchor, constant: 16),
             volumeLabel.trailingAnchor.constraint(equalTo: topCard.trailingAnchor, constant: -16),
-            volumeLabel.bottomAnchor.constraint(equalTo: topCard.bottomAnchor, constant: -14),
+            
+            volumeField.topAnchor.constraint(equalTo: volumeLabel.bottomAnchor, constant: 8),
+            volumeField.leadingAnchor.constraint(equalTo: topCard.leadingAnchor, constant: 16),
+            volumeField.trailingAnchor.constraint(equalTo: topCard.trailingAnchor, constant: -16),
+            volumeField.heightAnchor.constraint(equalToConstant: 44),
+            
+            hintLabel.topAnchor.constraint(equalTo: volumeField.bottomAnchor, constant: 6),
+            hintLabel.leadingAnchor.constraint(equalTo: topCard.leadingAnchor, constant: 16),
+            hintLabel.trailingAnchor.constraint(equalTo: topCard.trailingAnchor, constant: -16),
+            hintLabel.bottomAnchor.constraint(equalTo: topCard.bottomAnchor, constant: -14),
             
             buttonStack.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -16),
             buttonStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
@@ -179,7 +220,9 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
             let worldPos = meshAnchor.transform * simd_float4(vertex, 1.0)
             let y = worldPos.y
             
-            if y > tableY + 0.01 && y < tableY + 0.15 {
+            // Původní strop 15 cm odřezával vysoké předměty (lahev, sklenici); 45 cm
+            // pokryje i půllitrové a větší láhve, aniž by do objemu spadl strop místnosti.
+            if y > tableY + 0.01 && y < tableY + 0.45 {
                 pointsAboveTable += 1
                 totalHeightAboveTable += (y - tableY)
             }
@@ -196,9 +239,20 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
             detectedFoodDesc = "Talíř s jídlem (LiDAR 3D mesh: \(pointsAboveTable) bodů)"
             
             DispatchQueue.main.async {
-                self.volumeLabel.text = "Odhad objemu: ~\(calculatedMl) ml"
+                self.volumeLabel.text = "Odhad objemu z LiDARu: ~\(calculatedMl) ml"
+                if !self.userEditedVolume && !self.volumeField.isFirstResponder {
+                    self.volumeField.text = "\(calculatedMl)"
+                }
             }
         }
+    }
+    
+    @objc private func volumeEdited() {
+        userEditedVolume = true
+    }
+    
+    @objc private func dismissKeyboard() {
+        view.endEditing(true)
     }
     
     @objc private func didTapCancel() {
@@ -208,8 +262,16 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
     }
     
     @objc private func didTapFinish() {
+        view.endEditing(true)
+        let typed = Int((volumeField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)) ?? currentEstimatedVolumeMl
+        let finalMl = max(50, min(3000, typed))
+        currentEstimatedVolumeMl = finalMl
+        // Snímek AR scény (bez UI) posíláme spolu s objemem, aby Depřík poznal, CO je
+        // na talíři — z pouhého čísla uhodí i 900 kcal na sklenici vody.
+        let snapshot = sceneView.snapshot()
+        let photoBase64 = snapshot.jpegData(compressionQuality: 0.6)?.base64EncodedString() ?? ""
         dismiss(animated: true) {
-            self.completion(.success(volumeMl: self.currentEstimatedVolumeMl, foodDescription: self.detectedFoodDesc))
+            self.completion(.success(volumeMl: finalMl, foodDescription: self.detectedFoodDesc, imageBase64: photoBase64))
         }
     }
 }

@@ -2456,19 +2456,31 @@ function initFoodLogSheet() {
       }
       const volumeMl = res.volumeMl || 300;
       const foodDesc = res.foodDescription || "Talíř s jídlem";
+      const lidarPhoto = res.imageBase64 ? `data:image/jpeg;base64,${res.imageBase64}` : null;
 
       stopFlsCamera();
       showStage('analyzing');
       const currentRun = ++flsRunId;
+      flsPhotoBase64 = lidarPhoto;
 
-      const prompt = `Zde je nativní LiDAR 3D sken porce jídla z iPhone:\n- Detekovaný objekt / popis: ${foodDesc}\n- Naměřený přesný objem: ${volumeMl} ml.\n\nSpočti přesný rozpis kalorií, bílkovin, sacharidů a tuků pro toto jídlo o objemu ${volumeMl} ml. Vrať standardní JSON strukturu pro analýzu jídla.`;
+      const prompt = lidarPhoto
+        ? `Zde je nativní LiDAR 3D sken z iPhone a fotečka toho, co bylo skenováno:\n- Naměřený objem: ${volumeMl} ml (orientační údaj — použij ho jako vodítko pro velikost porce).\n- Popis ze skeneru: ${foodDesc}\n\nNejdřív podle fotky poznej, CO to je. Pokud je to jen voda, čaj nebo jiný nekalorický nápoj, vrať položku s 0 kcal. Pokud je to jídlo, odhadni hmotnost a makra s přihlédnutím k objemu ${volumeMl} ml. Vrať standardní JSON strukturu pro analýzu jídla.`
+        : `Zde je nativní LiDAR 3D sken porce jídla z iPhone:\n- Detekovaný objekt / popis: ${foodDesc}\n- Naměřený objem: ${volumeMl} ml.\n\nSpočti rozpis kalorií, bílkovin, sacharidů a tuků pro toto jídlo o objemu ${volumeMl} ml. Vrať standardní JSON strukturu pro analýzu jídla.`;
 
       try {
-        const aiData = await callGeminiAPI(prompt, null);
+        const aiData = await callGeminiAPI(prompt, lidarPhoto);
         if (currentRun !== flsRunId) return;
 
-        if (aiData && aiData.items && aiData.items.length > 0) {
-          flsItems = attachBaseValues(JSON.parse(JSON.stringify(aiData.items)));
+        let items = [];
+        if (aiData && aiData.type === 'image_choices' && Array.isArray(aiData.choices) && aiData.choices.length > 0) {
+          flsChoices = aiData.choices;
+          flsPhotoBase64 = lidarPhoto;
+          items = aiData.choices[0].items || [];
+        } else if (aiData && Array.isArray(aiData.items)) {
+          items = aiData.items;
+        }
+        if (items.length > 0) {
+          flsItems = attachBaseValues(JSON.parse(JSON.stringify(items)));
           renderDetectedStage();
           showStage('detected');
         } else {

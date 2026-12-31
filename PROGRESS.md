@@ -4,7 +4,13 @@ Tenhle soubor je pro mě (Claude) i pro tebe, kdybys pokračoval v jiném
 nástroji (Antigravity apod.) a nová session nebude mít kontext z chatu.
 Aktualizuju ho průběžně, ne jen na konci.
 
-Poslední update: **2026-12-31**, verze appky **3.1.4** (Branch `main`, LiDAR plugin konečně zkompilovaný v iOS targetu + oprava jeho odhadu objemu).
+Poslední update: **2026-12-31**, verze appky **3.1.5** (Branch `main`, LiDAR posílá i fotku scény a objem jde před odesláním přepsat).
+
+### Novinka (2026-12-31) — 3.1.5: LiDAR + fotka (voda už není 900 kcal) a upravitelný objem
+- **Proč to bylo mimo:** LiDAR posílal Depříkovi jen číslo objemu a popis „Talíř s jídlem“, takže z 800 ml uhodil 900 kcal i na lahev vody. Skener teď při dokončení udělá `sceneView.snapshot()` (fotku AR scény bez UI), pošle ji v `imageBase64` do JS a `callGeminiAPI` dostane **fotku + objem**. Depřík podle fotky pozná vodu/čaj (0 kcal) nebo jídlo; vrací `image_choices`, JS vezme první variantu, uloží `flsChoices` (jde se vrátit na výběr) a `flsPhotoBase64` (funguje refine i thumbnail).
+- **Objem lze přepsat:** v LiDAR skeneru je pod odhadem číselné pole s aktuálním objemem (number pad + „Hotovo“ nad klávesnicí). Když uživatel zná skutečný objem (např. 1,5 l lahev), přepíše ho; hodnota se clampuje na 50–3000 ml a posílá se dál místo odhadu. Live odhad se do pole přepisuje, jen dokud ho uživatel nezačal editovat.
+- **Vyšší strop skenu:** body nad stolem se počítají do **45 cm** místo 15 cm (vysoké lahve/sklenice se dřív odřezávaly). Pojistka: pokud by odhad u vysokých věcí přestřeloval, uživatel má pole na korekci.
+- **Stále heuristika:** koeficient `100` v `computeVolume` je jen rozumný start; kalibrace na skutečných jídlech ještě není. Verze 3.1.5 / v88.
 
 ### Novinka (2026-12-31) — 3.1.4: LiDAR plugin byl mimo Xcode target (proč „LiDAR nic nedělá“)
 - **Příčina:** `NativeLidarPlugin.swift`, `NativeLidarPlugin.m` a `LidarScannerViewController.swift` ležely jen na disku a **nebyly v `ios/App/App.xcodeproj/project.pbxproj`**, takže se do IPY vůbec nezkompilovaly. `register-native-plugins.js` je podle `.m` přidal do `packageClassList`, ale binárka `App` třídu `NativeLidarPlugin` neobsahovala (ověřeno rozborem IPY z release v3.1.3). JS plugin nenašel → tlačítko LiDAR zůstalo skryté a foťák dělal jen běžnou 2D analýzu.
