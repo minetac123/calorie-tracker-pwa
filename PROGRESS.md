@@ -4,7 +4,13 @@ Tenhle soubor je pro mě (Claude) i pro tebe, kdybys pokračoval v jiném
 nástroji (Antigravity apod.) a nová session nebude mít kontext z chatu.
 Aktualizuju ho průběžně, ne jen na konci.
 
-Poslední update: **2026-12-31**, verze appky **3.1.5** (Branch `main`, LiDAR posílá i fotku scény a objem jde před odesláním přepsat).
+Poslední update: **2026-12-31**, verze appky **3.1.6** (Branch `main`, LiDAR kreslí zelené tečky na to, co snímá).
+
+### Novinka (2026-12-31) — 3.1.6: LiDAR vizualizace (tečky na skenovaném předmětu)
+- **Zelené tečky v AR scéně** (`LidarScannerViewController.swift`): pro každý `ARMeshAnchor` se staví `SCNGeometry` s `.point` primitivem (`SCNMaterial.pointSize = 6`) ze **stejných bodů, které vstupují do výpočtu objemu** (1–45 cm nad stolem, do 1,2 m od kamery). Uzel se při `didUpdate` přepisuje a při `didRemove` maže; před detekcí stolu se nic nekreslí.
+- **Sjednocený výběr bodů** do `objectPoints(from:camera:)` — stejnou sadu používají tečky i `computeVolume`, takže uživatel vidí přesně to, co se měří. Do výpočtu objemu navíc přibyl filtr vzdálenosti 1,2 m od kamery (vzdálené stěny ve výšce stolu dřív mohly objem nafouknout).
+- **Texty ve skeneru:** „Skenuji předmět – zelené tečky ukazují, co LiDAR snímá.“, popis pro Depříka „Skenovaný předmět (LiDAR 3D mesh: N bodů)“. Verze 3.1.6 / v89.
+- **Pozn.:** build v3.1.5 byl zrušen ještě ve frontě (macOS runner), aby se nemusel stavět dvakrát; 3.1.5 a 3.1.6 jsou v jednom commitu.
 
 ### Novinka (2026-12-31) — 3.1.5: LiDAR + fotka (voda už není 900 kcal) a upravitelný objem
 - **Proč to bylo mimo:** LiDAR posílal Depříkovi jen číslo objemu a popis „Talíř s jídlem“, takže z 800 ml uhodil 900 kcal i na lahev vody. Skener teď při dokončení udělá `sceneView.snapshot()` (fotku AR scény bez UI), pošle ji v `imageBase64` do JS a `callGeminiAPI` dostane **fotku + objem**. Depřík podle fotky pozná vodu/čaj (0 kcal) nebo jídlo; vrací `image_choices`, JS vezme první variantu, uloží `flsChoices` (jde se vrátit na výběr) a `flsPhotoBase64` (funguje refine i thumbnail).

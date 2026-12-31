@@ -14,8 +14,9 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
     private var completion: (LidarScanResult) -> Void
     private var detectedTableHeight: Float? = nil
     private var currentEstimatedVolumeMl: Int = 320
-    private var detectedFoodDesc: String = "Jídlo na talíři"
+    private var detectedFoodDesc: String = "Skenovaný předmět na stole"
     private var userEditedVolume = false
+    private var dotNodes: [UUID: SCNNode] = [:]
     
     public init(completion: @escaping (LidarScanResult) -> Void) {
         self.completion = completion
@@ -63,7 +64,7 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
         
         statusLabel = UILabel()
         statusLabel.translatesAutoresizingMaskIntoConstraints = false
-        statusLabel.text = "🎯 Namiřte LiDAR na talíř s jídlem..."
+        statusLabel.text = "🎯 Namiřte LiDAR na jídlo nebo předmět..."
         statusLabel.textColor = .white
         statusLabel.font = UIFont.systemFont(ofSize: 15, weight: .medium)
         statusLabel.numberOfLines = 0
@@ -92,7 +93,7 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
         
         let hintLabel = UILabel()
         hintLabel.translatesAutoresizingMaskIntoConstraints = false
-        hintLabel.text = "Objem můžeš přepsat na skutečný (ml)."
+        hintLabel.text = "Zelené tečky ukazují, co LiDAR snímá. Objem můžeš přepsat (ml)."
         hintLabel.textColor = UIColor.white.withAlphaComponent(0.55)
         hintLabel.font = UIFont.systemFont(ofSize: 12, weight: .regular)
         hintLabel.numberOfLines = 0
@@ -188,61 +189,119 @@ public class LidarScannerViewController: UIViewController, ARSCNViewDelegate, AR
             let tableY = planeAnchor.transform.columns.3.y
             detectedTableHeight = tableY
             DispatchQueue.main.async {
-                self.statusLabel.text = "✅ Stůl detekován. Skenuji objem talíře..."
+                self.statusLabel.text = "✅ Stůl detekován. Skenuji předmět – zelené tečky ukazují, co LiDAR snímá."
             }
+        }
+        if let meshAnchor = anchor as? ARMeshAnchor {
+            handleMeshUpdate(meshAnchor)
         }
     }
     
     public func renderer(_ renderer: SCNSceneRenderer, didUpdate node: SCNNode, for anchor: ARAnchor) {
         if let meshAnchor = anchor as? ARMeshAnchor {
-            computeVolume(from: meshAnchor)
+            handleMeshUpdate(meshAnchor)
         }
     }
     
-    private func computeVolume(from meshAnchor: ARMeshAnchor) {
+    public func renderer(_ renderer: SCNSceneRenderer, didRemove node: SCNNode, for anchor: ARAnchor) {
+        if let meshAnchor = anchor as? ARMeshAnchor {
+            dotNodes[meshAnchor.identifier]?.removeFromParentNode()
+            dotNodes.removeValue(forKey: meshAnchor.identifier)
+        }
+    }
+    
+    private func handleMeshUpdate(_ meshAnchor: ARMeshAnchor) {
+        let camera = currentCameraPosition()
+        let points = objectPoints(from: meshAnchor, camera: camera)
+        updateScanDots(for: meshAnchor, points: points)
+        computeVolume(from: points)
+    }
+    
+    private func currentCameraPosition() -> SIMD3<Float>? {
+        guard let t = sceneView.session.currentFrame?.camera.transform else { return nil }
+        return SIMD3<Float>(t.columns.3.x, t.columns.3.y, t.columns.3.z)
+    }
+    
+    // Vrátí světové pozice bodů, které skener považuje za skenovaný předmět: nad stolem
+    // (1–45 cm) a do 1,2 m od kamery, aby do objemu nespadly vzdálené stěny ve stejné výšce.
+    private func objectPoints(from meshAnchor: ARMeshAnchor, camera: SIMD3<Float>?) -> [SIMD3<Float>] {
+        guard let tableY = detectedTableHeight else { return [] }
         let geometry = meshAnchor.geometry
         let vertices = geometry.vertices
         let vertexCount = vertices.count
         let pointer = vertices.buffer.contents()
         let stride = vertices.stride
-        
-        var pointsAboveTable: Int = 0
-        var totalHeightAboveTable: Float = 0.0
-        let tableY = detectedTableHeight ?? 0.0
-        let offset = geometry.vertices.offset
+        let offset = vertices.offset
+        var result: [SIMD3<Float>] = []
+        result.reserveCapacity(64)
         
         for i in 0..<vertexCount {
-            // VRCHOLY ARKitu jsou těsně za sebou (3 floaty = 12 B), SIMD3<Float> má ale
+            // Vrcholy ARKitu jsou těsně za sebou (3 floaty = 12 B), SIMD3<Float> má ale
             // kvůli zarovnání 16 B, takže čtení po SIMD3 by se rozmazávalo přes sebe.
             let vertexPointer = pointer.advanced(by: offset + i * stride)
             let floats = vertexPointer.assumingMemoryBound(to: Float.self)
             let vertex = SIMD3<Float>(floats[0], floats[1], floats[2])
             let worldPos = meshAnchor.transform * simd_float4(vertex, 1.0)
-            let y = worldPos.y
+            let world = SIMD3<Float>(worldPos.x, worldPos.y, worldPos.z)
+            let height = world.y - tableY
             
             // Původní strop 15 cm odřezával vysoké předměty (lahev, sklenici); 45 cm
             // pokryje i půllitrové a větší láhve, aniž by do objemu spadl strop místnosti.
-            if y > tableY + 0.01 && y < tableY + 0.45 {
-                pointsAboveTable += 1
-                totalHeightAboveTable += (y - tableY)
+            if height > 0.01 && height < 0.45 {
+                if let cam = camera, simd_distance(world, cam) > 1.2 { continue }
+                result.append(world)
             }
         }
+        return result
+    }
+    
+    private func updateScanDots(for meshAnchor: ARMeshAnchor, points: [SIMD3<Float>]) {
+        let key = meshAnchor.identifier
+        guard !points.isEmpty else {
+            dotNodes[key]?.removeFromParentNode()
+            dotNodes.removeValue(forKey: key)
+            return
+        }
+        let vectors = points.map { SCNVector3(x: $0.x, y: $0.y, z: $0.z) }
+        let source = SCNGeometrySource(vertices: vectors)
+        let element = SCNGeometryElement(data: nil, primitiveType: .point, primitiveCount: vectors.count, bytesPerIndex: 0)
+        let geometry = SCNGeometry(sources: [source], elements: [element])
+        let material = SCNMaterial()
+        material.diffuse.contents = UIColor(red: 0.1, green: 0.9, blue: 0.5, alpha: 1.0)
+        material.lightingModel = .constant
+        material.pointSize = 6
+        material.readsFromDepthBuffer = true
+        material.writesToDepthBuffer = false
+        geometry.materials = [material]
         
-        if pointsAboveTable > 50 {
-            let avgHeight = totalHeightAboveTable / Float(pointsAboveTable)
-            // Původní koeficient 12000 dal už při 50 bodech přes 6 litrů, takže se
-            // výsledek vždycky zastavil na stropu 1500 ml. 100 drží ~100 bodům (3 cm) ~300 ml.
-            let estimatedVolumeCc = Double(pointsAboveTable) * Double(avgHeight) * 100.0
-            let calculatedMl = max(50, min(1500, Int(estimatedVolumeCc)))
-            
-            currentEstimatedVolumeMl = calculatedMl
-            detectedFoodDesc = "Talíř s jídlem (LiDAR 3D mesh: \(pointsAboveTable) bodů)"
-            
-            DispatchQueue.main.async {
-                self.volumeLabel.text = "Odhad objemu z LiDARu: ~\(calculatedMl) ml"
-                if !self.userEditedVolume && !self.volumeField.isFirstResponder {
-                    self.volumeField.text = "\(calculatedMl)"
-                }
+        let node: SCNNode
+        if let existing = dotNodes[key] {
+            node = existing
+        } else {
+            node = SCNNode()
+            sceneView.scene.rootNode.addChildNode(node)
+            dotNodes[key] = node
+        }
+        node.geometry = geometry
+    }
+    
+    private func computeVolume(from points: [SIMD3<Float>]) {
+        guard let tableY = detectedTableHeight, points.count > 50 else { return }
+        let pointsAboveTable = points.count
+        let totalHeightAboveTable = points.reduce(Float(0)) { $0 + ($1.y - tableY) }
+        let avgHeight = totalHeightAboveTable / Float(pointsAboveTable)
+        // Původní koeficient 12000 dal už při 50 bodech přes 6 litrů, takže se
+        // výsledek vždycky zastavil na stropu 1500 ml. 100 drží ~100 bodům (3 cm) ~300 ml.
+        let estimatedVolumeCc = Double(pointsAboveTable) * Double(avgHeight) * 100.0
+        let calculatedMl = max(50, min(1500, Int(estimatedVolumeCc)))
+        
+        currentEstimatedVolumeMl = calculatedMl
+        detectedFoodDesc = "Skenovaný předmět (LiDAR 3D mesh: \(pointsAboveTable) bodů)"
+        
+        DispatchQueue.main.async {
+            self.volumeLabel.text = "Odhad objemu z LiDARu: ~\(calculatedMl) ml"
+            if !self.userEditedVolume && !self.volumeField.isFirstResponder {
+                self.volumeField.text = "\(calculatedMl)"
             }
         }
     }
