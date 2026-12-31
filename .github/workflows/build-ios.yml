@@ -10,7 +10,9 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # macos-latest je od prosince 2026 arm64 a GitHub na něj nemá kapacitu (job se
+    # 15 min nedostane k runneru a spadne); macos-26-intel má stejný Xcode 26.6 a startuje hned.
+    runs-on: macos-26-intel
 
     # Potřeba na vytvoření GitHub Release. Bez toho `gh release create` spadne
     # na 403 až úplně na konci, po proběhlém buildu.
