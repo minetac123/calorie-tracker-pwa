@@ -111,10 +111,23 @@
   document.addEventListener('pointerup', releaseActive, { passive: true });
   document.addEventListener('pointercancel', releaseActive, { passive: true });
 
-  // Synchronizace nativniho iOS 26 UnionTabView tab baru pres Capacitor bridge
-  function initNativeTabBarSync() {
+  // Synchronizace nativniho iOS 26 UnionTabView tab baru pres Capacitor bridge.
+  // Plugin se do window.Capacitor.Plugins muze injektovat az po nacteni
+  // tohoto skriptu, takze init zkousime opakovane (250 ms, max 5 s) a az pak
+  // pripadne rezignujeme na nativni bar — webove UI funguje dal bez nej.
+  let nativeSyncStarted = false;
+  function initNativeTabBarSync(startedAt) {
+    if (nativeSyncStarted) return;
     const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NativeTabBar;
-    if (!plugin) return;
+    if (!plugin) {
+      const started = startedAt || Date.now();
+      if (Date.now() - started < 5000) {
+        function retry() { initNativeTabBarSync(started); }
+        setTimeout(retry, 250);
+      }
+      return;
+    }
+    nativeSyncStarted = true;
 
     document.body.classList.add('native-tab-bar');
 
@@ -129,6 +142,8 @@
       const sesEl = document.getElementById('session-overlay') || document.getElementById('workout-session');
       const sesOpen = !!(sesEl && (sesEl.classList.contains('active') || sesEl.classList.contains('open')));
 
+      // Kouč je plná stránka (#screen-coach, jako Přehled/Plán), ne modál —
+      // tab bar na něm proto zůstává viditelný a mapuje se níže na 'coach'.
       const shouldShow = !loginActive && !addActive && !flsOpen && !sesOpen;
       document.body.classList.toggle('session-active', sesOpen);
       document.body.classList.toggle('fls-active', flsOpen);
@@ -149,11 +164,23 @@
       }
     }
 
-    const obs = new MutationObserver(sync);
+    // Jen 'class': 'style' mění pružiny při každém framiku animace, takže by
+    // každá z nich budila sync. I tak slučujeme dávku mutací přes rAF flag
+    // na jeden sync za frame.
+    let syncScheduled = false;
+    function scheduleSync() {
+      if (syncScheduled) return;
+      syncScheduled = true;
+      requestAnimationFrame(() => {
+        syncScheduled = false;
+        sync();
+      });
+    }
+    const obs = new MutationObserver(scheduleSync);
     obs.observe(document.body, {
       subtree: true,
       attributes: true,
-      attributeFilter: ['class', 'style']
+      attributeFilter: ['class']
     });
     window.addEventListener('DOMContentLoaded', sync);
     setTimeout(sync, 120);

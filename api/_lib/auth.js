@@ -168,5 +168,6 @@ module.exports = {
   extractUsername,
   generateToken,
   hashPassword,
-  verifyPassword
+  verifyPassword,
+  timingSafeEqualStr
 };

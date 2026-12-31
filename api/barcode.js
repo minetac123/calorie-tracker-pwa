@@ -12,12 +12,12 @@ module.exports = async function handler(req, res) {
   }
 
   const { code } = req.query;
-  if (!code) {
+  if (!code || typeof code !== 'string' || code.trim().length > 64) {
     return res.status(400).json({ error: 'Chybí čárový kód' });
   }
 
   try {
-    const url = `https://world.openfoodfacts.org/api/v0/product/${code}.json`;
+    const url = `https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(code.trim())}.json`;
     
     const response = await fetch(url, {
       headers: {
@@ -33,6 +33,6 @@ module.exports = async function handler(req, res) {
     return res.status(200).json(data);
   } catch (error) {
     console.error('Barcode proxy error:', error);
-    return res.status(500).json({ error: 'Chyba serveru: ' + error.message });
+    return res.status(500).json({ error: 'Chyba serveru' });
   }
 };

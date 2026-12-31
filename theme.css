@@ -23,7 +23,7 @@
 
   --text-1: #FFFFFF;
   --text-2: rgba(255, 255, 255, 0.58);
-  --text-3: rgba(255, 255, 255, 0.38);
+  --text-3: rgba(255, 255, 255, 0.55);
 
   --accent: #FFFFFF;
   --accent-soft: rgba(255, 255, 255, 0.12);
@@ -71,7 +71,6 @@ input, textarea, [contenteditable="true"], .coach-bubble, .ses-chat-bubble {
 /* Nativní iOS 26 UnionTabView nebo aktivní trénink/kouč/focení skryje HTML bottom-nav */
 body.native-tab-bar .bottom-nav,
 body.session-active .bottom-nav,
-body.coach-active .bottom-nav,
 body.fls-active .bottom-nav {
   display: none !important;
 }
@@ -267,6 +266,11 @@ body.native-tab-bar .app-screen {
 .mem-toggle {
   background: rgba(255, 255, 255, 0.12) !important;
   border: 1px solid var(--glass-border) !important;
+  min-width: 52px;
+  min-height: 44px;
+}
+.mem-toggle-knob {
+  top: 8.5px !important;
 }
 .mem-toggle[aria-checked="true"] {
   background: rgba(255, 255, 255, 0.92) !important;
@@ -289,6 +293,10 @@ body.native-tab-bar .app-screen {
   background: rgba(255, 255, 255, 0.90) !important;
   box-shadow: none !important;
 }
+/* B/S/T rozlišitelné i bez labelu — jen odstín šedi, žádná barva */
+#bar-p-new { background: #F2F2F2 !important; }
+#bar-c-new { background: #A8A8A8 !important; }
+#bar-f-new { background: #6E6E73 !important; }
 
 .meal-card {
   margin-bottom: 8px !important;
@@ -319,6 +327,8 @@ body.native-tab-bar .app-screen {
 #session-view {
   padding-top: max(16px, calc(env(safe-area-inset-top, 44px) + 12px)) !important;
   padding-bottom: max(24px, calc(env(safe-area-inset-bottom, 20px) + 16px)) !important;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)) !important;
+  padding-right: max(16px, env(safe-area-inset-right, 0px)) !important;
 }
 
 .ses-top.wk-sketch-top {
@@ -623,11 +633,33 @@ body.native-tab-bar .app-screen {
   color: #000000;
   font-weight: 700;
 }
+.wk-set-line.editing {
+  grid-template-columns: 26px 1fr 1fr auto;
+}
 .wk-set-edit-actions {
   display: flex;
   align-items: center;
   gap: 4px;
   justify-self: end;
+}
+.wk-set-cancel {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.07);
+  color: #FFFFFF;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ses-close-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ses-close-options .ses-action.danger {
+  border-color: rgba(255, 69, 58, 0.45);
+  color: #FF453A;
 }
 .wk-set-del {
   width: 28px;
@@ -719,9 +751,15 @@ body.native-tab-bar .app-screen {
   letter-spacing: -0.02em;
   color: var(--text-1);
 }
+.coach-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
 .coach-head-btn {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: var(--bg-card-strong);
   border: 1px solid var(--glass-border);
@@ -752,6 +790,7 @@ body.native-tab-bar .app-screen {
   background: transparent !important;
   border: none !important;
   padding: 8px 10px !important;
+  font-size: 16px;
 }
 #screen-coach #coach-send {
   width: 36px;
@@ -789,6 +828,10 @@ input:focus, textarea:focus, select:focus {
   border-color: rgba(255, 255, 255, 0.34) !important;
   outline: none !important;
 }
+:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.9) !important;
+  outline-offset: 2px !important;
+}
 
 /* ==========================================================================
    NASTAVENÍ — SKLENĚNÉ TABY, ROZLOŽENÍ HOMEPAGE, PŘEPÍNAČE & PURE OLED REŽIM
@@ -798,16 +841,25 @@ input:focus, textarea:focus, select:focus {
   align-items: center;
   gap: 7px;
   overflow-x: auto;
-  padding: 2px 2px 14px;
+  padding: 6px 2px 12px;
   margin-bottom: 6px;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
+  position: sticky;
+  top: calc(env(safe-area-inset-top, 0px) + 2px);
+  z-index: 30;
+  background: rgba(12, 12, 15, 0.72);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
 }
 .settings-tabs-bar::-webkit-scrollbar {
   display: none;
 }
 .settings-tab-pill {
   flex-shrink: 0;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
   padding: 9px 15px;
   border-radius: 999px;
   background: var(--bg-card);
@@ -860,32 +912,41 @@ body.theme-oled::before {
   display: none !important;
 }
 
-/* Intenzita skla (Blur) */
+/* Intenzita skla (Blur) — platí pro všechny skleněné povrchy, ne jen homepage karty */
 body.blur-soft .dark-card,
 body.blur-soft .activity-rings-area,
 body.blur-soft .macros-section,
-body.blur-soft .meal-card {
+body.blur-soft .meal-card,
+body.blur-soft .modal-content,
+body.blur-soft #fls-sheet,
+body.blur-soft .fls-sheet-inner,
+body.blur-soft .bottom-nav,
+body.blur-soft #screen-coach .coach-input-row,
+body.blur-soft #screen-coach .coach-bubble.assistant,
+body.blur-soft .rings-legend-item,
+body.blur-soft .settings-tabs-bar {
   backdrop-filter: blur(10px) saturate(120%) !important;
   -webkit-backdrop-filter: blur(10px) saturate(120%) !important;
 }
 body.blur-deep .dark-card,
 body.blur-deep .activity-rings-area,
 body.blur-deep .macros-section,
-body.blur-deep .meal-card {
+body.blur-deep .meal-card,
+body.blur-deep .modal-content,
+body.blur-deep #fls-sheet,
+body.blur-deep .fls-sheet-inner,
+body.blur-deep .bottom-nav,
+body.blur-deep #screen-coach .coach-input-row,
+body.blur-deep #screen-coach .coach-bubble.assistant,
+body.blur-deep .rings-legend-item,
+body.blur-deep .settings-tabs-bar {
   backdrop-filter: blur(36px) saturate(170%) !important;
   -webkit-backdrop-filter: blur(36px) saturate(170%) !important;
 }
 
-/* Velikost písma / hustota */
-html.scale-compact {
-  font-size: 14.5px;
-}
-html.scale-large {
-  font-size: 17px;
-}
-
 /* Skrytí prázdných chodů na Homepage */
-body.hide-empty-meals .meal-group.is-empty {
+body.hide-empty-meals .meal-group.is-empty,
+body.hide-empty-meals .meal-category-wrapper.is-empty {
   display: none !important;
 }
 

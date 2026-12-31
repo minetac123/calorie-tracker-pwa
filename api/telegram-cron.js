@@ -9,6 +9,7 @@
 const { kvGet } = require('./_lib/store');
 const { getTelegramIndex, sendMessage } = require('./_lib/telegram');
 const { detectSignals } = require('./_lib/signals');
+const { timingSafeEqualStr } = require('./_lib/auth');
 
 const COACH_API_KEY = process.env.COACH_API_KEY || process.env.GEMINI_API_KEY || '';
 const COACH_MODEL = process.env.COACH_MODEL || 'gemini-2.5-flash';
@@ -18,12 +19,16 @@ const COACH_MODEL = process.env.COACH_MODEL || 'gemini-2.5-flash';
 const CRON_SECRET = (process.env.CRON_SECRET || '').trim();
 
 module.exports = async function handler(req, res) {
+  // Fail-closed: bez CRON_SECRET cron vůbec nespouštět. Dřív se při chybějícím
+  // secretu kontrola přeskočila a endpoint mohl kdokoli zavolat anonymně.
+  if (!CRON_SECRET) {
+    console.error('Cron: CRON_SECRET není nastaven, odmítám spustit');
+    return res.status(503).json({ error: 'Cron není nastaven' });
+  }
   // Accept the Vercel cron invocation (Authorization: Bearer <CRON_SECRET>)
-  if (CRON_SECRET) {
-    const auth = req.headers.authorization || '';
-    if (auth.replace(/^Bearer\s+/, '').trim() !== CRON_SECRET) {
-      return res.status(401).json({ error: 'Unauthorized' });
-    }
+  const auth = req.headers.authorization || '';
+  if (!timingSafeEqualStr(auth.replace(/^Bearer\s+/, '').trim(), CRON_SECRET)) {
+    return res.status(401).json({ error: 'Unauthorized' });
   }
 
   const index = await getTelegramIndex();

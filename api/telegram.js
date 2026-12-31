@@ -1,6 +1,7 @@
 // Telegram webhook: receives updates and runs them through the same AI coach
 // as the in-app chat. Telegram messages appear as a dedicated "Telegram" chat
 // in the in-app coach chat list after the next cloud sync.
+const crypto = require('crypto');
 const { kvGet, kvPut } = require('./_lib/store');
 const { buildSystemInstruction } = require('./_lib/coach');
 const { APP_VERSION, CACHE_VERSION } = require('./_lib/version');
@@ -392,6 +393,23 @@ function describeAction(action) {
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
+
+  // Ověření, že update opravdu poslal Telegram. Fail-closed: není-li env
+  // TELEGRAM_WEBHOOK_SECRET nastavené, odmítáme vše (dřív šlo webhook
+  // zavolat kýmkoli a přes [[ACTION]] zapisovat do cizích dat). Po nastavení
+  // env je nutné webhook znovu zaregistrovat (setWebhook pak pošle secret_token).
+  const webhookSecret = (process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
+  if (!webhookSecret) {
+    console.error('Telegram webhook: TELEGRAM_WEBHOOK_SECRET není nastaven, odmítám');
+    return res.status(503).end();
+  }
+  const providedSecret = String(req.headers['x-telegram-bot-api-secret-token'] || '');
+  const providedHash = crypto.createHash('sha256').update(providedSecret).digest();
+  const expectedHash = crypto.createHash('sha256').update(webhookSecret).digest();
+  if (!crypto.timingSafeEqual(providedHash, expectedHash)) {
+    return res.status(401).end();
+  }
+
   const update = req.body;
   if (!update) return res.status(200).end();
 

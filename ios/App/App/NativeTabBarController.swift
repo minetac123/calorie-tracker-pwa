@@ -9,14 +9,49 @@ final class NativeTabBarModel: ObservableObject {
 
     var onSelectTab: ((Int) -> Void)?
     var onTapPlus: (() -> Void)?
+
+    // Držíme je jako property: nově vytvořený generátor těsně před použitím
+    // nestihne Taptic engine připravit, takže by haptika byla pomalá/náhodná.
+    let selectionFeedbackGenerator = UISelectionFeedbackGenerator()
+    let lightImpactFeedbackGenerator = UIImpactFeedbackGenerator(style: .light)
+    let mediumImpactFeedbackGenerator = UIImpactFeedbackGenerator(style: .medium)
 }
 
 /// Průhledný overlay nad WKWebView: zachytí dotyk jen uvnitř kapsle tab baru
 /// a tlačítka `+`, všechno kolem propustí dolů do webu.
 private final class PassthroughView: UIView {
+    // Hosting view vyplňuje celý 72pt proužek, takže prosté „hit !== self"
+    // by spolykalo i dotyky na průhledných místech (a při isVisible=false
+    // celý proužek) a web pod ním by je nikdy nedostal. Proto vracíme
+    // hosting view jen uvnitř skutečných rámů kapsle a tlačítka +, které
+    // odpovídají layoutu ve FitAIUnionTabBarView (padding 16/6, spacing 10,
+    // výška 58) — počítáno z aktuálních bounds, takže sedí i po rotaci.
+    weak var hostingView: UIView?
+    var isVisibleProvider: (() -> Bool)?
+
+    private let horizontalPadding: CGFloat = 16
+    private let bottomPadding: CGFloat = 6
+    private let spacing: CGFloat = 10
+    private let controlHeight: CGFloat = 58
+
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        let hit = super.hitTest(point, with: event)
-        return hit === self ? nil : hit
+        guard let hostingView, isVisibleProvider?() == true else { return nil }
+        let controlY = bounds.height - bottomPadding - controlHeight
+        let plusFrame = CGRect(
+            x: bounds.width - horizontalPadding - controlHeight,
+            y: controlY,
+            width: controlHeight,
+            height: controlHeight
+        )
+        let capsuleWidth = max(0, bounds.width - 2 * horizontalPadding - spacing - controlHeight)
+        let capsuleFrame = CGRect(
+            x: horizontalPadding,
+            y: controlY,
+            width: capsuleWidth,
+            height: controlHeight
+        )
+        guard capsuleFrame.contains(point) || plusFrame.contains(point) else { return nil }
+        return hostingView
     }
 }
 
@@ -57,6 +92,11 @@ public class FitAIBridgeViewController: CAPBridgeViewController {
         hosting.view.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(hosting.view)
         hosting.didMove(toParent: self)
+
+        container.hostingView = hosting.view
+        container.isVisibleProvider = { [weak self] in
+            self?.tabBarModel.isVisible ?? false
+        }
 
         NSLayoutConstraint.activate([
             container.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -197,7 +237,8 @@ struct FitAIUnionTabBarView: View {
                         let clamped = max(0, min(items.count - 1, raw))
                         if dragIndex != clamped {
                             dragIndex = clamped
-                            UISelectionFeedbackGenerator().selectionChanged()
+                            model.selectionFeedbackGenerator.prepare()
+                            model.selectionFeedbackGenerator.selectionChanged()
                         }
                     }
                     .onEnded { value in
@@ -214,7 +255,8 @@ struct FitAIUnionTabBarView: View {
 
     private var plusButton: some View {
         Button {
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            model.mediumImpactFeedbackGenerator.prepare()
+            model.mediumImpactFeedbackGenerator.impactOccurred()
             model.onTapPlus?()
         } label: {
             Image(systemName: "plus")
@@ -227,7 +269,8 @@ struct FitAIUnionTabBarView: View {
     }
 
     private func selectTab(_ index: Int) {
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        model.lightImpactFeedbackGenerator.prepare()
+        model.lightImpactFeedbackGenerator.impactOccurred()
         withAnimation(.spring(response: 0.28, dampingFraction: 0.80)) {
             model.selectedIndex = index
         }

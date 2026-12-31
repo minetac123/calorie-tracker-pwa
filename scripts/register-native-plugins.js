@@ -28,3 +28,11 @@ for (const file of fs.readdirSync(APP_DIR)) {
 config.packageClassList = [...classList];
 fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, '\t') + '\n');
 console.log('packageClassList:', config.packageClassList);
+
+// NativeTabBar je pro appku kritický (bez něj ji JS strana nikdy nenajde a
+// nativní tab bar tiše chybí) — radši shodit build tady než vydat appku bez něj.
+// Assert až po úspěšném zápisu: před `cap sync` config nemusí existovat.
+if (!config.packageClassList.includes('NativeTabBarPlugin')) {
+  console.error('NativeTabBarPlugin chybí v packageClassList — registrace pluginů selhala.');
+  process.exit(1);
+}

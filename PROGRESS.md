@@ -4,7 +4,15 @@ Tenhle soubor je pro mě (Claude) i pro tebe, kdybys pokračoval v jiném
 nástroji (Antigravity apod.) a nová session nebude mít kontext z chatu.
 Aktualizuju ho průběžně, ne jen na konci.
 
-Poslední update: **2026-12-03**, verze appky **3.1.2** (Monochrome Glass L01 + native iOS 26 UnionTabView + b3ll/Motion springs + exercise GIFs).
+Poslední update: **2026-12-31**, verze appky **3.1.2** (6agentní audit + opravy: workout, focení, Coach/Nastavení, nativní iOS, data/bezpečnost, výkon/PWA).
+
+### Novinka (2026-12-31) — Audit 6 subagenty + implementační opravy
+- **Workout**: ✕ už není past (sheet Zůstat/Na pozadí/Ukončit místo `confirm`, kde Cancel ukončoval trénink); pauza zmrazí/posune `restEndsAt`; PR korunka jen z historie před dneškem; rename/smazání uklízí dnešní historii; Enter zapisuje sérii.
+- **Focení jídla**: generační token `flsRunId` proti zastaralým AI odpovědím, tlačítko Zrušit v analyzing (zrušený picker už nezasekne appku), nová stage pro prázdnou AI odpověď, timeout 30 s v `callGeminiAPI`, refine po výběru posílá i fotku.
+- **Coach + Nastavení**: zpět tlačítko v hlavičce Kouče; mrtvá volba velikosti písma odstraněna (appka je v px), opraveny „prázdné chody" (`is-empty`) a scope bluru; settings taby mají ARIA; ringy konečně monochromatické; `--text-3` 0.38→0.55, povolený zoom, `:focus-visible`, cíle 44 px.
+- **Nativní iOS/Motion**: `PassthroughView` propouští doteky mimo kapsli/`+` (při skryté liště vše), haptika s `prepare()`, retry init pluginu, observer bez `style`; odstraněny storyboard klíče z `Info.plist` (jediná instance bridge — ověřit CI buildem); assert `NativeTabBarPlugin` v registraci.
+- **Data/bezpečnost**: Telegram webhook ověřuje `TELEGRAM_WEBHOOK_SECRET` (fail-closed — **nutné nastavit env ve Vercelu a znovu zaregistrovat webhook, jinak bot neběží**), cron fail-closed + timing-safe, `/api/sync` validace+whitelist+2 MB strop, `loadState` záloha `fitai_state_backup` před resetem, perzistentní `syncPending` (flush před pull), validovaný import JSON + escapování. Odloženo vědomě: tombstones pro mazání, rate limiting, auth pro search/barcode.
+- **Výkon/PWA**: `html5-qrcode` s `defer`, SW `allSettled` + 2,5s timeout + runtime cache pro GitHub obrázky (max 200), negativní cache a sdílený inflight v exercise canvasu, předpočítaný exact-match index.
 
 ### Novinka (2026-12-03) — Monochrome Glass L01 + Nativní iOS 26 UnionTabView + b3ll/Motion Springs + Auto Exercise GIFs
 - **#04 Monochrome Glass (L01 Classic Centered Hero)**: kompletní redesign UI v `theme.css` — čisté tmavé plátno `#050507` bez barevných orbů, bezbarvé matné sklo (`backdrop-filter: blur(22px)`) s ostrou 1px světelnou hranou nahoře. Mega minimalistická tlačítka bez gradientů a odlesků (bílé pilulky pro primární akce, matné sklo pro sekundární).
@@ -12,7 +20,7 @@ Poslední update: **2026-12-03**, verze appky **3.1.2** (Monochrome Glass L01 + 
   - Capacitor WebView běží pod nativním SwiftUI overlayem s plovoucí skleněnou lištou (`Přehled`, `Plán`, `Kouč`, `Více`) a kruhovým tlačítkem `+`.
   - Na iOS 26+ pravý nativní `.glassEffect(.regular.interactive())`, na starším iOS čistý `.ultraThinMaterial` fallback.
   - Tažení prstem s plynulým přesouváním indikátoru a haptikou (`UISelectionFeedbackGenerator`).
-  - Automatické skrývání na loginu, při focení jídla, v AI Kouči i v živém tréninku.
+  - Automatické skrývání na loginu, při focení jídla a v živém tréninku (na Kouči zůstává viditelný — je to plná stránka).
 - **Pružinový engine b3ll/Motion** (`motion-spring.js`):
   - 60/120Hz fyzikální pružiny (stiffness 520, damping 28, zachování rychlosti a přerušitelnost) na všech tlačítkách, kartách jídel i sériích tréninku.
 - **Automatické párování animovaných GIFů cviků** (`exercise-media-index.js` + `app.js`):
@@ -22,7 +30,7 @@ Poslední update: **2026-12-03**, verze appky **3.1.2** (Monochrome Glass L01 + 
   - Opraven horní `safe-area-inset-top` (tlačítka `+`, čas `15:09` a `✕` už neleží přes systémové hodiny ani baterii) a skrytí nativního `UnionTabView` při aktivním `#session-overlay`.
   - Dvě skleněná pole nahoře (`[Průhledný cvik ve skle]` + `[Název cviku & 👑 Best PR]`) a pod nimi přetahovatelný akordeon cviků s `≡` (drag & reorder) a rozbalenými pilulkami sérií (`1.`, `2.`, `3.`).
 - **Oprava tab baru a Kouče + Velké tabované Nastavení** (`index.html`, `app.js`, `theme.css`, `motion-spring.js`, `NativeTabBarController.swift`):
-  - Opraveno otevírání/zavírání AI Kouče z `UnionTabView` (`window.openCoach` / `window.closeCoach` byly lokální uvnitř `DOMContentLoaded` a `#coach-modal` používá třídu `.active`, ne `.open`). Nativní i webový tab bar se teď při otevřeném Kouči okamžitě schová (aby nepřekrýval odesílací řádek) a po zavření Kouče se vrátí na předchozí aktivní záložku.
+  - Opraveno otevírání/zavírání AI Kouče z `UnionTabView` (`window.openCoach` / `window.closeCoach` byly lokální uvnitř `DOMContentLoaded` a `#coach-modal` používá třídu `.active`, ne `.open`). AI Kouč je teď plná stránka (`#screen-coach`) s persistentním tab barem — nativní UnionTabView na něm zůstává viditelný a aktivní je záložka Kouč.
   - Nastavení (`#screen-settings`) přepracováno do 5 skleněných tabů (`Vzhled`, `Cíle & Jídlo`, `Trénink`, `AI Kouč`, `Účet & Data`) s více než 25 nastaveními včetně intenzity bluru, velikosti písma, předvoleb maker, výchozí pauzy, kroku váhy, stylu kouče a JSON exportu/importu zálohy.
 
 ### Novinka (2026-10-26) — FitAI Coach MCP Server (Model Context Protocol)

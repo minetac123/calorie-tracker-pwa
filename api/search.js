@@ -14,13 +14,13 @@ module.exports = async function handler(req, res) {
   }
 
   const { q } = req.query;
-  if (!q) {
+  if (!q || typeof q !== 'string' || !q.trim()) {
     return res.status(400).json({ error: 'Chybí vyhledávací dotaz' });
   }
 
   let timeoutId;
   try {
-    const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=10&lc=cs`;
+    const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q.slice(0, 200))}&search_simple=1&action=process&json=1&page_size=10&lc=cs`;
     
     // Set up an AbortController to implement timeout (8 seconds)
     const controller = new AbortController();
@@ -77,6 +77,6 @@ module.exports = async function handler(req, res) {
       return res.status(504).json({ error: 'Dotaz na OpenFoodFacts vypršel (timeout)' });
     }
     console.error('Search proxy error:', error);
-    return res.status(500).json({ error: 'Chyba serveru: ' + error.message });
+    return res.status(500).json({ error: 'Chyba serveru' });
   }
 };

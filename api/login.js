@@ -12,9 +12,12 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const { username, password } = req.body;
+    const { username, password } = req.body || {};
 
-    if (!username || !password) {
+    // Typy a délky napřed: bez nich by číslo/object shodilo server na 500 a
+    // extrémně dlouhé heslo by zbytečně živily scrypt.
+    if (typeof username !== 'string' || typeof password !== 'string' || !username || !password
+      || username.length > 64 || password.length > 256) {
       return res.status(400).json({ error: 'Vyplň uživatelské jméno a heslo' });
     }
 
@@ -60,6 +63,6 @@ module.exports = async function handler(req, res) {
 
   } catch (error) {
     console.error('Login error:', error);
-    return res.status(500).json({ error: 'Chyba serveru: ' + error.message });
+    return res.status(500).json({ error: 'Chyba serveru' });
   }
 };

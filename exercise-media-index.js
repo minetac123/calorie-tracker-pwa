@@ -76,19 +76,71 @@
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch (_) {}
   }
 
+  // Normalizace 1324 názvů se počítá jednou lazy — při každém renderu přes norm() by to byl zbytečný CPU.
+  let NORM_NAMES = null;
+  let NORM_TOKENS = null;
+  let EXACT_INDEX = null;
+  function ensureNormIndex() {
+    if (NORM_NAMES) return;
+    NORM_NAMES = new Array(DATA.length);
+    NORM_TOKENS = new Array(DATA.length);
+    EXACT_INDEX = new Map();
+    for (let i = 0; i < DATA.length; i++) {
+      const nn = norm(DATA[i][0]);
+      NORM_NAMES[i] = nn;
+      NORM_TOKENS[i] = nn.split(' ');
+      if (!EXACT_INDEX.has(nn)) EXACT_INDEX.set(nn, i);
+    }
+  }
+
+  // Negativní cache: bez ní se cvik bez shody ptal Gemini při každém renderu (poplatky + latence).
+  const MISS_KEY = 'fitai_ex_gif_miss_v1';
+  const MISS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  let missMem = null;
+  function loadMissCache() {
+    if (missMem) return missMem;
+    let stored = {};
+    try { stored = JSON.parse(localStorage.getItem(MISS_KEY) || '{}') || {}; } catch (_) {}
+    const now = Date.now();
+    missMem = new Map();
+    for (const k of Object.keys(stored)) {
+      if (typeof stored[k] === 'number' && now - stored[k] < MISS_TTL_MS) missMem.set(k, stored[k]);
+    }
+    return missMem;
+  }
+  function hasMiss(n) {
+    const ts = loadMissCache().get(n);
+    if (!ts) return false;
+    if (Date.now() - ts >= MISS_TTL_MS) { missMem.delete(n); saveMissCache(); return false; }
+    return true;
+  }
+  function saveMissCache() {
+    try { localStorage.setItem(MISS_KEY, JSON.stringify(Object.fromEntries(loadMissCache()))); } catch (_) {}
+  }
+  function rememberMiss(n) {
+    loadMissCache().set(n, Date.now());
+    saveMissCache();
+  }
+  function forgetMiss(n) {
+    if (!loadMissCache().delete(n)) return;
+    saveMissCache();
+  }
+
   function findBestInDataset(query) {
     const q = norm(query);
     if (!q) return null;
-    for (let i = 0; i < DATA.length; i++) {
-      if (norm(DATA[i][0]) === q) return { name: DATA[i][0], url: BASE + DATA[i][1], score: 100 };
+    ensureNormIndex();
+    if (EXACT_INDEX.has(q)) {
+      const i = EXACT_INDEX.get(q);
+      return { name: DATA[i][0], url: BASE + DATA[i][1], score: 100 };
     }
     const qTokens = q.split(' ').filter(t => t.length > 1);
     if (!qTokens.length) return null;
     let best = null;
     let bestScore = 0;
     for (let i = 0; i < DATA.length; i++) {
-      const cand = norm(DATA[i][0]);
-      const cTokens = cand.split(' ');
+      const cand = NORM_NAMES[i];
+      const cTokens = NORM_TOKENS[i];
       let hits = 0;
       for (const qt of qTokens) {
         if (cTokens.includes(qt)) hits += 2;
@@ -131,6 +183,7 @@
     if (sync) return sync;
     const n = norm(rawName);
     if (!n) return null;
+    if (hasMiss(n)) return null;
     if (inflight.has(n)) return inflight.get(n);
 
     const p = (async () => {
@@ -145,9 +198,13 @@
             const cache = loadCache();
             cache[n] = match.url;
             saveCache(cache);
+            forgetMiss(n);
             return match.url;
           }
         }
+        // Gemini odpověděla a shodu jsme nenašli — negativní cache jen pro tento případ,
+        // ať dočasná nedostupnost API (catch / chybějící funkce) nezablokuje cvik na 7 dní.
+        rememberMiss(n);
       } catch (_) {}
       return null;
     })();
@@ -167,7 +224,66 @@
         .replace(/\.gif(\?.*)?$/i, '.jpg');
     },
     renderKeyedCanvas: (function () {
+      const BMP_CACHE_MAX = 16;
       const bmpCache = new Map();
+      const imgInflight = new Map();
+
+      function evictBmpCache() {
+        while (bmpCache.size > BMP_CACHE_MAX) {
+          bmpCache.delete(bmpCache.keys().next().value);
+        }
+      }
+
+      // Jeden Image load na URL i pro víc canvasů najednou; klíčování běží nad offscreen canvasem,
+      // takže výsledek jde rovnou do bmpCache a další rendery jen kreslí kopii.
+      function loadProcessedImage(imgUrl) {
+        if (imgInflight.has(imgUrl)) return imgInflight.get(imgUrl);
+        const p = new Promise((resolve, reject) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = function () {
+            const w = img.naturalWidth || 180;
+            const h = img.naturalHeight || 180;
+            try {
+              const off = document.createElement('canvas');
+              off.width = w;
+              off.height = h;
+              const offCtx = off.getContext('2d');
+              offCtx.drawImage(img, 0, 0);
+              const frame = offCtx.getImageData(0, 0, w, h);
+              const d = frame.data;
+              for (let i = 0; i < d.length; i += 4) {
+                const r = d[i], g = d[i + 1], b = d[i + 2];
+                const lum = (r + g + b) / 3;
+                const sat = Math.max(r, g, b) - Math.min(r, g, b);
+                if (lum > 242 && sat < 18) {
+                  d[i + 3] = 0;
+                } else if (lum > 214 && sat < 26) {
+                  d[i + 3] = Math.round(((242 - lum) / 28) * 255);
+                } else {
+                  d[i] = Math.min(255, Math.round(255 - (255 - r) * 0.72));
+                  d[i + 1] = Math.min(255, Math.round(255 - (255 - g) * 0.72));
+                  d[i + 2] = Math.min(255, Math.round(255 - (255 - b) * 0.72));
+                }
+              }
+              offCtx.putImageData(frame, 0, 0);
+              bmpCache.set(imgUrl, off);
+              evictBmpCache();
+              resolve(off);
+            } catch (_) {
+              // getImageData přes CORS může spadnout — syrový Image dál kreslit jde, klíčování přeskočíme.
+              resolve(img);
+            }
+          };
+          img.onerror = function () { reject(new Error('exercise image failed to load')); };
+          img.src = imgUrl;
+        });
+        imgInflight.set(imgUrl, p);
+        const settle = () => { if (imgInflight.get(imgUrl) === p) imgInflight.delete(imgUrl); };
+        p.then(settle, settle);
+        return p;
+      }
+
       return function (mediaUrl, canvas) {
         if (!canvas || !mediaUrl) return;
         const imgUrl = window.FitAIExerciseMedia.toImageUrl(mediaUrl) || mediaUrl;
@@ -176,6 +292,8 @@
 
         if (bmpCache.has(imgUrl)) {
           const cached = bmpCache.get(imgUrl);
+          bmpCache.delete(imgUrl);
+          bmpCache.set(imgUrl, cached);
           canvas.width = cached.width;
           canvas.height = cached.height;
           ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -183,41 +301,31 @@
           return;
         }
 
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = function () {
-          const w = img.naturalWidth || 180;
-          const h = img.naturalHeight || 180;
+        loadProcessedImage(imgUrl).then((bmp) => {
+          // Canvas mezitím mohl odejít z DOM (jiný render) — kreslení do něj je zbytečná práce.
+          if (canvas.isConnected === false) return;
+          const w = bmp.naturalWidth || bmp.width || 180;
+          const h = bmp.naturalHeight || bmp.height || 180;
           canvas.width = w;
           canvas.height = h;
-          ctx.clearRect(0, 0, w, h);
-          ctx.drawImage(img, 0, 0);
-          try {
-            const frame = ctx.getImageData(0, 0, w, h);
-            const d = frame.data;
-            for (let i = 0; i < d.length; i += 4) {
-              const r = d[i], g = d[i + 1], b = d[i + 2];
-              const lum = (r + g + b) / 3;
-              const sat = Math.max(r, g, b) - Math.min(r, g, b);
-              if (lum > 242 && sat < 18) {
-                d[i + 3] = 0;
-              } else if (lum > 214 && sat < 26) {
-                d[i + 3] = Math.round(((242 - lum) / 28) * 255);
-              } else {
-                d[i] = Math.min(255, Math.round(255 - (255 - r) * 0.72));
-                d[i + 1] = Math.min(255, Math.round(255 - (255 - g) * 0.72));
-                d[i + 2] = Math.min(255, Math.round(255 - (255 - b) * 0.72));
-              }
-            }
-            ctx.putImageData(frame, 0, 0);
-            const off = document.createElement('canvas');
-            off.width = w;
-            off.height = h;
-            off.getContext('2d').putImageData(frame, 0, 0);
-            bmpCache.set(imgUrl, off);
-          } catch (_) {}
-        };
-        img.src = imgUrl;
+          const drawCtx = canvas.getContext('2d') || ctx;
+          drawCtx.clearRect(0, 0, w, h);
+          drawCtx.drawImage(bmp, 0, 0);
+        }).catch(() => {
+          if (canvas.isConnected === false) return;
+          // Prázdný canvas v kartě vypadá jako rozbitý layout, proto prostý zástupný znak místo ticha.
+          const w = canvas.width || 180;
+          const h = canvas.height || 180;
+          if (!canvas.width) canvas.width = w;
+          if (!canvas.height) canvas.height = h;
+          const drawCtx = canvas.getContext('2d') || ctx;
+          drawCtx.clearRect(0, 0, w, h);
+          drawCtx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+          drawCtx.font = '48px system-ui, sans-serif';
+          drawCtx.textAlign = 'center';
+          drawCtx.textBaseline = 'middle';
+          drawCtx.fillText('?', w / 2, h / 2);
+        });
       };
     })(),
     count: DATA.length

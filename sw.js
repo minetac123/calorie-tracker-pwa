@@ -6,9 +6,11 @@ const ASSETS = [
   '/exercise-media-index.js',
   '/motion-spring.js',
   '/app.js',
-  '/manifest.json',
-  '/icon.svg'
+  '/manifest.json'
 ];
+// icon.svg se v stránce jako obrázek nepoužívá, precache by jen brzdil instalaci/offline stažení.
+const MEDIA_CACHE_NAME = 'fitai-media-cache-v1';
+const MEDIA_CACHE_MAX = 200;
 
 // Helper to strip redirect metadata for iOS Safari PWA compatibility
 function cleanResponse(response) {
@@ -24,6 +26,29 @@ function cleanResponse(response) {
   });
 }
 
+// Cache API keys() chodí v pořadí vložení, takže nad stropem mažeme od nejstarších.
+async function trimMediaCache() {
+  try {
+    const cache = await caches.open(MEDIA_CACHE_NAME);
+    const keys = await cache.keys();
+    const excess = keys.length - MEDIA_CACHE_MAX;
+    for (let i = 0; i < excess; i++) {
+      await cache.delete(keys[i]);
+    }
+  } catch (_) {}
+}
+
+// Sítě s timeoutem: po 2,5 s abort, jinak visící fetch bez odpovědi drží stránku Loading… i offline s cachí po ruce.
+const NETWORK_TIMEOUT_MS = 2500;
+function fetchWithTimeout(request) {
+  if (typeof AbortController === 'undefined') return fetch(request);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), NETWORK_TIMEOUT_MS);
+  return fetch(request, { signal: controller.signal })
+    .then((response) => { clearTimeout(timer); return response; })
+    .catch((err) => { clearTimeout(timer); throw err; });
+}
+
 // Install Service Worker and cache all assets
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -37,7 +62,8 @@ self.addEventListener('install', (e) => {
           return cache.put(url, cleanResponse(response));
         });
       });
-      return Promise.all(cleanPromises);
+      // Jeden selhaný asset nesmí shodit celou instalaci — SW pak vůbec nenaběhne a offline je mrtvý.
+      return Promise.allSettled(cleanPromises);
     }).then(() => self.skipWaiting())
   );
 });
@@ -48,12 +74,12 @@ self.addEventListener('activate', (e) => {
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME) {
+          if (key !== CACHE_NAME && key !== MEDIA_CACHE_NAME) {
             return caches.delete(key);
           }
         })
       );
-    }).then(() => self.clients.claim())
+    }).then(() => trimMediaCache()).then(() => self.clients.claim())
   );
 });
 
@@ -91,7 +117,7 @@ self.addEventListener('fetch', (e) => {
   if (isShell) {
     // NETWORK-FIRST: fetch fresh, update cache, fall back to cache offline.
     e.respondWith(
-      fetch(e.request).then((response) => {
+      fetchWithTimeout(e.request).then((response) => {
         if (response && response.status === 200 && response.type === 'basic') {
           const toCache = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, cleanResponse(toCache)));
@@ -107,6 +133,32 @@ self.addEventListener('fetch', (e) => {
         });
       })
     );
+    return;
+  }
+
+  // Obrázky/GIFy cviků z GitHubu: stale-while-revalidate v samostatné cache,
+  // aby se opakované rendery neťahaly přes síť a cache app shellu nerostla bez stropu.
+  if (url.hostname === 'raw.githubusercontent.com') {
+    e.respondWith((async () => {
+      const cache = await caches.open(MEDIA_CACHE_NAME);
+      const cached = await cache.match(e.request);
+      const revalidate = fetch(e.request).then((response) => {
+        if (response && (response.ok || response.type === 'opaque')) {
+          const toCache = response.clone();
+          // Opaque/cors odpovědi jdou do cache jen jednou — clone před vrácením, ať se tělo nevyčerpá.
+          cache.put(e.request, cleanResponse(toCache)).then(() => trimMediaCache()).catch(() => {});
+        }
+        return response;
+      }).catch(() => null);
+      if (cached) {
+        // Revalidace běží na pozadí; její selhání nesmí shodit už odpovězenou (stale) odpověď.
+        revalidate.catch(() => {});
+        return cleanResponse(cached);
+      }
+      const network = await revalidate;
+      if (network) return cleanResponse(network);
+      return Response.error();
+    })());
     return;
   }
 

@@ -4,6 +4,7 @@ const { kvGet, kvPut, kvDel } = require('./store');
 
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const TELEGRAM_BOT_USERNAME = process.env.TELEGRAM_BOT_USERNAME || '';
+const TELEGRAM_WEBHOOK_SECRET = (process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
 const TG_API = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}`;
 
 async function tgPost(method, body) {
@@ -24,7 +25,12 @@ async function answerCallbackQuery(callbackQueryId, text = '') {
 }
 
 async function setWebhook(url) {
-  return tgPost('setWebhook', { url, allowed_updates: ['message', 'callback_query'] });
+  const body = { url, allowed_updates: ['message', 'callback_query'] };
+  // Telegram pak posílá hlavičku X-Telegram-Bot-Api-Secret-Token, kterou webhook
+  // ověřuje. Bez nastaveného env se tajný token nenastavuje (a webhook ho
+  // fail-closed odmítne, dokud ho uživatel nenastaví a webhook nezaregistruje znovu).
+  if (TELEGRAM_WEBHOOK_SECRET) body.secret_token = TELEGRAM_WEBHOOK_SECRET;
+  return tgPost('setWebhook', body);
 }
 
 // Registers the "/" command menu shown in Telegram's chat UI. Safe to call

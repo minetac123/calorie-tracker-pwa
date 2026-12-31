@@ -75,6 +75,55 @@ function mergeCoachChats(existing, incoming) {
   return out;
 }
 
+// Pole, která klient (syncToCloud v app.js) a MCP klient skutečně posílají.
+// Cokoli jiného se zahodí — hlavně žádné `apiKey`, hesla ani `__proto__`.
+// Pole navíc (collapsedCats, coachHistory, mealLocks…) jsou tu proto, aby
+// starší klient, který je někdy poslal, o ně nepřišel.
+const SYNC_OBJECT_FIELDS = new Set([
+  'goals', 'logs', 'water', 'collapsedCats', 'profile', 'targets', 'calorieMode',
+  'workoutPlan', 'mealPlan', 'workoutLogs', 'mealChecks', 'exerciseLogs',
+  'dayNotes', 'steps'
+]);
+const SYNC_ARRAY_FIELDS = new Set([
+  'weightLogs', 'favorites', 'coachChats', 'coachHistory', 'coachMemories',
+  'coachLog', 'coachSummaries', 'sessionHistory', 'miniApps', 'measurements',
+  'cardioLogs', 'sleepLogs', 'moodLogs', 'injuries', 'mealLocks',
+  'shoppingBought', 'onboardingChat'
+]);
+const SYNC_NUMBER_FIELDS = new Set(['weight', 'weightTarget', 'planSavedAt']);
+const SYNC_BOOL_FIELDS = new Set(['coachMemoryEnabled', 'onboardingDone']);
+const MAX_SYNC_BYTES = 2 * 1024 * 1024;
+
+function isPlainObject(v) {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+function fieldTypeOk(key, value) {
+  if (SYNC_OBJECT_FIELDS.has(key)) return value === null || isPlainObject(value);
+  if (SYNC_ARRAY_FIELDS.has(key)) return Array.isArray(value);
+  if (SYNC_NUMBER_FIELDS.has(key)) return typeof value === 'number' && Number.isFinite(value);
+  if (SYNC_BOOL_FIELDS.has(key)) return typeof value === 'boolean';
+  return false;
+}
+
+// Z payloadu nechá jen whitelistovaná pole se správným typem. Pole se špatným
+// typem nahradí hodnotou z cloudu (když existuje), jinak se zahodí — merge
+// logika níže pak chybějící pole doplní z existujícího záznamu místo aby
+// přepsala cloud neplatným typem.
+function sanitizeSyncPayload(appData, existing) {
+  const clean = {};
+  const allowed = new Set([...SYNC_OBJECT_FIELDS, ...SYNC_ARRAY_FIELDS, ...SYNC_NUMBER_FIELDS, ...SYNC_BOOL_FIELDS]);
+  allowed.forEach((key) => {
+    if (!Object.prototype.hasOwnProperty.call(appData, key)) return;
+    if (fieldTypeOk(key, appData[key])) {
+      clean[key] = appData[key];
+    } else if (existing && Object.prototype.hasOwnProperty.call(existing, key) && fieldTypeOk(key, existing[key])) {
+      clean[key] = existing[key];
+    }
+  });
+  return clean;
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -91,13 +140,18 @@ module.exports = async function handler(req, res) {
   try {
     // SAVE data to cloud
     if (req.method === 'POST') {
-      const appData = req.body;
+      let appData = req.body;
 
-      if (!appData) {
+      if (!isPlainObject(appData)) {
         return res.status(400).json({ error: 'Žádná data k uložení' });
       }
 
+      if (JSON.stringify(appData).length > MAX_SYNC_BYTES) {
+        return res.status(413).json({ error: 'Data jsou příliš velká' });
+      }
+
       const existing = await kvGet(blobPath);
+      appData = sanitizeSyncPayload(appData, existing);
       if (existing) {
         appData.logs = mergeLogsByDate(existing.logs, appData.logs);
         appData.weightLogs = mergeDatedEntries(existing.weightLogs, appData.weightLogs);
@@ -144,6 +198,6 @@ module.exports = async function handler(req, res) {
 
   } catch (error) {
     console.error('Sync error:', error);
-    return res.status(500).json({ error: 'Chyba serveru: ' + error.message });
+    return res.status(500).json({ error: 'Chyba serveru' });
   }
 };

@@ -119,33 +119,50 @@ function loadState() {
   if (saved) {
     try {
       appState = JSON.parse(saved);
+      // Poškozený tvar (číslo, pole, null…) jsou data, ne stav — zálohuj raw a resetuj,
+      // ať se původní obsah aspoň dá ručně vytáhnout z fitai_state_backup.
+      if (!appState || typeof appState !== 'object' || Array.isArray(appState)) {
+        try { localStorage.setItem('fitai_state_backup', saved); } catch (_) {}
+        resetState();
+        return;
+      }
       // The Gemini key is an app-level secret tied to the current build, NOT user
       // data. Always force the bundled key so a stale key persisted from an older
       // build (or pulled from cloud) can never break AI analysis.
       appState.apiKey = DEFAULT_API_KEY;
-      // Guarantee nested properties exist
-      if (!appState.goals) {
+      // Guarantee nested properties exist (i se správným typem — string místo
+      // pole/objectu by jinak prošel a shodil render o pár obrazovek dál)
+      const isPlainObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+      if (!isPlainObj(appState.goals)) {
         appState.goals = { calories: 2000, protein: 130, carbs: 220, fat: 65 };
       }
-      if (!appState.logs) {
+      if (!isPlainObj(appState.logs)) {
         appState.logs = {};
       }
-      if (!appState.water) {
+      if (!isPlainObj(appState.water)) {
         appState.water = {};
       }
-      if (appState.weight === undefined) {
+      if (appState.weight === undefined || appState.weight === null || appState.weight === '') {
         appState.weight = 75.6;
+      } else if (!Number.isFinite(Number(appState.weight))) {
+        appState.weight = 75.6;
+      } else {
+        appState.weight = Number(appState.weight);
       }
-      if (appState.weightTarget === undefined) {
+      if (appState.weightTarget === undefined || appState.weightTarget === null || appState.weightTarget === '') {
         appState.weightTarget = 70.0;
+      } else if (!Number.isFinite(Number(appState.weightTarget))) {
+        appState.weightTarget = 70.0;
+      } else {
+        appState.weightTarget = Number(appState.weightTarget);
       }
-      if (!appState.weightLogs) {
+      if (!Array.isArray(appState.weightLogs)) {
         appState.weightLogs = [];
       }
-      if (!appState.favorites) {
+      if (!Array.isArray(appState.favorites)) {
         appState.favorites = [];
       }
-      if (!appState.collapsedCats) {
+      if (!isPlainObj(appState.collapsedCats)) {
         appState.collapsedCats = {};
       }
       if (!Array.isArray(appState.coachHistory)) {
@@ -163,6 +180,9 @@ function loadState() {
       ensurePlanState();
       migrateCoachChats();
     } catch (e) {
+      // Raw řetězec napřed do zálohy — resetState() hned přepíše fitai_state a
+      // poškozená (ale třeba ručně opravitelná) data by byla nenávratně pryč.
+      try { localStorage.setItem('fitai_state_backup', saved); } catch (_) {}
       console.error("Chyba při načítání stavu z localStorage, resetuji...", e);
       resetState();
     }
@@ -662,9 +682,6 @@ function renderDashboard() {
   if (ringPath) {
     const calRatio  = Math.min(1, totalCal / goalCal);
     ringPath.style.strokeDashoffset = 515 - (515 * calRatio);
-    ringPath.style.stroke = totalCal > goalCal
-      ? 'var(--color-danger)'
-      : 'url(#grad-kcal)';
   }
 
   // Inner: Protein (circ 364, r=58)
@@ -760,7 +777,7 @@ function renderDashboard() {
     const chevron = isCollapsed ? '▶' : '▼';
     
     const catWrapper = document.createElement('div');
-    catWrapper.className = `meal-category-wrapper ${isCollapsed ? 'collapsed' : ''}`;
+    catWrapper.className = `meal-category-wrapper ${isCollapsed ? 'collapsed' : ''} ${catItems.length === 0 ? 'is-empty' : ''}`;
     catWrapper.setAttribute('data-category-id', cat.id);
     
     const catCard = document.createElement('div');
@@ -816,16 +833,16 @@ function renderDashboard() {
         const subItem = document.createElement('div');
         subItem.className = 'meal-sub-item';
         
-        const amountStr = item.amount ? ` • ${item.amount}` : '';
-        
+        const amountStr = item.amount ? ` • ${esc(item.amount)}` : '';
+
         if (window.combineModeActive) {
           const isChecked = window.combineSelectedIds && window.combineSelectedIds.has(item.id);
           const checkedClass = isChecked ? 'checked' : '';
           subItem.innerHTML = `
-            <div class="combine-checkbox ${checkedClass}" data-id="${item.id}"></div>
-            <div class="meal-sub-details" style="cursor: pointer; flex: 1;" data-id="${item.id}">
-              <span class="meal-sub-name">${item.name}</span>
-              <span class="meal-sub-macros">${item.calories} kcal${amountStr} (B:${item.protein}g S:${item.carbs}g T:${item.fat}g)</span>
+            <div class="combine-checkbox ${checkedClass}" data-id="${esc(item.id)}"></div>
+            <div class="meal-sub-details" style="cursor: pointer; flex: 1;" data-id="${esc(item.id)}">
+              <span class="meal-sub-name">${esc(item.name)}</span>
+              <span class="meal-sub-macros">${esc(item.calories)} kcal${amountStr} (B:${esc(item.protein)}g S:${esc(item.carbs)}g T:${esc(item.fat)}g)</span>
             </div>`;
             
           subItem.addEventListener('click', () => {
@@ -847,17 +864,17 @@ function renderDashboard() {
             const orig = item.original || item;
             const left = sumLeftovers(item);
             macrosHtml = `
-              <span class="meal-sub-macros"><span class="leftover-net-val">${item.calories} kcal</span>${amountStr} (B:${item.protein}g S:${item.carbs}g T:${item.fat}g)</span>
+              <span class="meal-sub-macros"><span class="leftover-net-val">${esc(item.calories)} kcal</span>${amountStr} (B:${esc(item.protein)}g S:${esc(item.carbs)}g T:${esc(item.fat)}g)</span>
               <span class="meal-sub-leftover">Původně ${Math.round(orig.calories)} kcal · zbytek −${Math.round(left.calories)} kcal</span>`;
           } else {
-            macrosHtml = `<span class="meal-sub-macros">${item.calories} kcal${amountStr} (B:${item.protein}g S:${item.carbs}g T:${item.fat}g)</span>`;
+            macrosHtml = `<span class="meal-sub-macros">${esc(item.calories)} kcal${amountStr} (B:${esc(item.protein)}g S:${esc(item.carbs)}g T:${esc(item.fat)}g)</span>`;
           }
           subItem.innerHTML = `
-            <div class="meal-sub-details" style="cursor: pointer; flex: 1;" data-id="${item.id}" title="Klikni pro úpravu množství">
-              <span class="meal-sub-name">${item.name}</span>
+            <div class="meal-sub-details" style="cursor: pointer; flex: 1;" data-id="${esc(item.id)}" title="Klikni pro úpravu množství">
+              <span class="meal-sub-name">${esc(item.name)}</span>
               ${macrosHtml}
             </div>
-            <button class="btn-item-actions" data-id="${item.id}">›</button>`;
+            <button class="btn-item-actions" data-id="${esc(item.id)}">›</button>`;
         }
         
         subItemsContainer.appendChild(subItem);
@@ -1257,18 +1274,18 @@ function renderHistory() {
         
         let foodListHtml = '';
         dailyItems.forEach(item => {
-          const amountStr = item.amount ? ` (${item.amount})` : '';
+          const amountStr = item.amount ? ` (${esc(item.amount)})` : '';
           foodListHtml += `
             <div class="history-food-item">
-              <span class="history-food-name">${item.name}${amountStr}</span>
-              <span class="history-food-cal">${item.calories} kcal</span>
+              <span class="history-food-name">${esc(item.name)}${amountStr}</span>
+              <span class="history-food-cal">${esc(item.calories)} kcal</span>
             </div>`;
         });
         
         card.innerHTML = `
           <div class="history-day-header">
             <div class="history-day-info">
-              <div class="history-day-title">${displayName}</div>
+              <div class="history-day-title">${esc(displayName)}</div>
               <div class="history-day-summary-row">
                 <div class="history-day-macros">
                   <span>B: ${totalP}g</span>
@@ -1357,9 +1374,9 @@ function renderHistory() {
         const item = document.createElement('div');
         item.className = 'weight-history-item';
         item.innerHTML = `
-          <span class="weight-history-date">${formatCzechDate(log.date)}</span>
+          <span class="weight-history-date">${esc(formatCzechDate(log.date))}</span>
           <div style="display: flex; align-items: center; gap: 12px;">
-            <span class="weight-history-val">${log.weight.toString().replace('.', ',')} kg</span>
+            <span class="weight-history-val">${esc(String(log.weight == null ? '' : log.weight).replace('.', ','))} kg</span>
             <button class="btn-delete-weight" data-index="${index}" style="background:none; border:none; color:var(--color-danger); cursor:pointer; font-size: 16px;">×</button>
           </div>
         `;
@@ -1464,10 +1481,6 @@ function applyUiPrefs(prefs) {
   if (p.glassBlur === 'soft') document.body.classList.add('blur-soft');
   if (p.glassBlur === 'deep') document.body.classList.add('blur-deep');
 
-  document.documentElement.classList.remove('scale-compact', 'scale-large');
-  if (p.fontScale === 'compact') document.documentElement.classList.add('scale-compact');
-  if (p.fontScale === 'large') document.documentElement.classList.add('scale-large');
-
   document.body.classList.remove('layout-macros-top', 'layout-plan-top');
   if (p.layout === 'macros-top') document.body.classList.add('layout-macros-top');
   if (p.layout === 'plan-top') document.body.classList.add('layout-plan-top');
@@ -1498,7 +1511,6 @@ function syncUiPrefsControls() {
   bindSegState('#pref-layout-order', 'data-layout', p.layout);
   bindSegState('#pref-theme-mode', 'data-theme', p.theme);
   bindSegState('#pref-glass-blur', 'data-blur', p.glassBlur || 'standard');
-  bindSegState('#pref-font-scale', 'data-scale', p.fontScale || 'normal');
   bindSegState('#pref-energy-unit', 'data-unit', p.energyUnit || 'kcal');
   bindSegState('#pref-default-rest', 'data-rest', p.defaultRestSec || 90);
   bindSegState('#pref-weight-step', 'data-step', p.weightStep || 2.5);
@@ -1520,11 +1532,14 @@ function initUiPrefs() {
     tabBtn.addEventListener('click', () => {
       const target = tabBtn.getAttribute('data-stab');
       document.querySelectorAll('#settings-tabs-bar .settings-tab-pill').forEach(b => {
-        b.classList.toggle('active', b === tabBtn);
+        const isActive = b === tabBtn;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-selected', isActive ? 'true' : 'false');
       });
       document.querySelectorAll('#screen-settings .settings-tab-pane').forEach(pane => {
         pane.classList.toggle('active', pane.getAttribute('data-spane') === target);
       });
+      tabBtn.scrollIntoView({ inline: 'nearest' });
     });
   });
 
@@ -1545,7 +1560,6 @@ function initUiPrefs() {
   wireSegmentGroup('#pref-layout-order', 'data-layout', 'layout', 'Rozložení uloženo ✓');
   wireSegmentGroup('#pref-theme-mode', 'data-theme', 'theme');
   wireSegmentGroup('#pref-glass-blur', 'data-blur', 'glassBlur');
-  wireSegmentGroup('#pref-font-scale', 'data-scale', 'fontScale');
   wireSegmentGroup('#pref-energy-unit', 'data-unit', 'energyUnit', 'Jednotky uloženy ✓');
   wireSegmentGroup('#pref-default-rest', 'data-rest', 'defaultRestSec', 'Výchozí pauza uložena ✓', true);
   wireSegmentGroup('#pref-weight-step', 'data-step', 'weightStep', 'Krok váhy uložen ✓', true);
@@ -1620,20 +1634,65 @@ function initUiPrefs() {
       reader.onload = (ev) => {
         try {
           const parsed = JSON.parse(ev.target.result);
-          if (parsed && parsed.appState) {
-            Object.assign(appState, parsed.appState);
-            saveState();
+          const isPlainObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+          if (!isPlainObj(parsed) || !isPlainObj(parsed.appState)) {
+            showToast('Neplatný soubor zálohy');
+            return;
           }
-          if (parsed && parsed.uiPrefs) {
+
+          // `__proto__` v libovolné hloubce odmítnout celý soubor — Object.assign
+          // by jinak přes setter přepsal prototyp appState.
+          let hasDangerousKey = false;
+          (function scanKeys(node, depth) {
+            if (hasDangerousKey || depth > 30 || !node || typeof node !== 'object') return;
+            Object.keys(node).forEach((k) => {
+              if (k === '__proto__') hasDangerousKey = true;
+              else scanKeys(node[k], depth + 1);
+            });
+          })(parsed.appState, 0);
+          if (hasDangerousKey) {
+            showToast('Neplatný soubor zálohy');
+            return;
+          }
+
+          if (!confirm('Obnovit zálohu? Aktuální data v appce budou přepsána zálohou ze souboru.')) {
+            showToast('Import zrušen');
+            return;
+          }
+
+          // Jen známá pole se správným typem; neznámé klíče (a apiKey) se zahodí.
+          const objKeys = ['goals', 'logs', 'water', 'collapsedCats', 'profile', 'targets', 'calorieMode', 'workoutPlan', 'mealPlan', 'workoutLogs', 'mealChecks', 'exerciseLogs', 'dayNotes', 'steps'];
+          const arrKeys = ['weightLogs', 'favorites', 'coachChats', 'coachHistory', 'coachMemories', 'coachLog', 'coachSummaries', 'sessionHistory', 'miniApps', 'measurements', 'cardioLogs', 'sleepLogs', 'moodLogs', 'injuries', 'mealLocks', 'shoppingBought', 'onboardingChat'];
+          const cleanState = {};
+          objKeys.forEach((k) => { if (isPlainObj(parsed.appState[k]) || parsed.appState[k] === null) cleanState[k] = parsed.appState[k]; });
+          arrKeys.forEach((k) => { if (Array.isArray(parsed.appState[k])) cleanState[k] = parsed.appState[k]; });
+          ['weight', 'weightTarget'].forEach((k) => { if (Number.isFinite(Number(parsed.appState[k]))) cleanState[k] = Number(parsed.appState[k]); });
+          if (typeof parsed.appState.coachMemoryEnabled === 'boolean') cleanState.coachMemoryEnabled = parsed.appState.coachMemoryEnabled;
+          if (typeof parsed.appState.onboardingDone === 'boolean') cleanState.onboardingDone = parsed.appState.onboardingDone;
+          if (!Object.keys(cleanState).length) {
+            showToast('Neplatný soubor zálohy');
+            return;
+          }
+
+          Object.assign(appState, cleanState);
+          appState.apiKey = DEFAULT_API_KEY;
+          ensurePlanState();
+          saveState();
+
+          let importedPrefs = false;
+          if (isPlainObj(parsed.uiPrefs)) {
             saveUiPrefs(Object.assign({}, DEFAULT_UI_PREFS, parsed.uiPrefs));
             applyUiPrefs();
             syncUiPrefsControls();
+            importedPrefs = true;
           }
           renderDashboard();
           renderSettings();
-          showToast('Záloha obnovena ✓');
+          showToast('Záloha obnovena ✓' + (importedPrefs ? '' : ' (bez nastavení vzhledu)'));
         } catch (_) {
           showToast('Neplatný JSON soubor');
+        } finally {
+          importInput.value = '';
         }
       };
       reader.readAsText(file);
@@ -1776,6 +1835,7 @@ function initFoodLogSheet() {
   const stageAnalyzing = document.getElementById('fls-stage-analyzing');
   const stageChoices   = document.getElementById('fls-stage-choices');
   const stageDetected  = document.getElementById('fls-stage-detected');
+  const stageEmpty     = document.getElementById('fls-stage-empty');
 
   const shutter     = document.getElementById('fls-shutter');
   const btnGallery  = document.getElementById('fls-btn-gallery');
@@ -1825,11 +1885,29 @@ function initFoodLogSheet() {
   let flsPhotoTimer = null;      // timer pro časný analyzing stav (iOS photo delay)
   let flsCameraStream = null;    // živý náhled kamery přímo v hledáčku sheetu
   let flsCameraStarting = false;
+  let flsRunId = 0;              // generační token — zneplatní výsledky AI volání po zavření/nové fotce
+  let flsPickerPending = false;  // čekáme na výběr souboru v systémovém pickeru
+  const vfPlaceholderText = vfPlaceholder ? vfPlaceholder.querySelector('span') : null;
+
+  function setVfPlaceholderText(text) {
+    if (vfPlaceholderText) vfPlaceholderText.textContent = text;
+  }
+
+  function resetFileInputs() {
+    if (camInput) camInput.value = '';
+    if (galInput) galInput.value = '';
+  }
 
   async function startFlsCamera() {
-    if (window.fitaiUiPrefs && window.fitaiUiPrefs.liveCamera === false) return;
+    if (window.fitaiUiPrefs && window.fitaiUiPrefs.liveCamera === false) {
+      setVfPlaceholderText('Kamera není dostupná — klepni na spoušť');
+      return;
+    }
     if (!liveVideo || flsCameraStream || flsCameraStarting) return;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setVfPlaceholderText('Kamera není dostupná — klepni na spoušť');
+      return;
+    }
     flsCameraStarting = true;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -1854,6 +1932,7 @@ function initFoodLogSheet() {
       vfPlaceholder.style.display = 'none';
     } catch (_) {
       // Pokud není kamera dostupná nebo povolená, zůstane fallback přes nativní input
+      setVfPlaceholderText('Kamera není dostupná — klepni na spoušť');
       stopFlsCamera();
     } finally {
       flsCameraStarting = false;
@@ -1889,6 +1968,11 @@ function initFoodLogSheet() {
   }
 
   function openSheet(presetCategory) {
+    flsRunId++;
+    clearTimeout(flsPhotoTimer);
+    flsPickerPending = false;
+    resetFileInputs();
+    setVfPlaceholderText('namiř foto na jídlo');
     flsPresetCategory = (typeof presetCategory === 'string' && MEALS.some(m => m.id === presetCategory))
       ? presetCategory : null;
     // Expose for the favorites quick-add so it logs to the tapped meal.
@@ -1930,6 +2014,8 @@ function initFoodLogSheet() {
   }
 
   function closeSheet() {
+    flsRunId++;
+    flsPickerPending = false;
     clearTimeout(flsPhotoTimer);
     stopFlsCamera();
     scrim.classList.remove('open');
@@ -1946,9 +2032,42 @@ function initFoodLogSheet() {
     stageAnalyzing.style.display = name === 'analyzing' ? 'flex' : 'none';
     stageChoices.style.display   = name === 'choices'   ? 'flex' : 'none';
     stageDetected.style.display  = name === 'detected'  ? 'flex' : 'none';
+    if (stageEmpty) stageEmpty.style.display = name === 'empty' ? 'flex' : 'none';
+  }
+
+  function retakeToCapture() {
+    flsRunId++;
+    flsPickerPending = false;
+    clearTimeout(flsPhotoTimer);
+    resetFileInputs();
+    flsPhotoBase64 = null;
+    flsItems = [];
+    flsChoices = [];
+    capturePreview.style.display = 'none';
+    setVfPlaceholderText('namiř foto na jídlo');
+    vfPlaceholder.style.display = '';
+    showStage('capture');
+    startFlsCamera();
+  }
+
+  function cancelAnalyzing() {
+    flsRunId++;
+    flsPickerPending = false;
+    clearTimeout(flsPhotoTimer);
+    resetFileInputs();
+    showStage('capture');
+    if (!flsPhotoBase64) {
+      setVfPlaceholderText('namiř foto na jídlo');
+      vfPlaceholder.style.display = '';
+      startFlsCamera();
+    }
   }
 
   function handlePhoto(dataUrl) {
+    if (!sheet.classList.contains('open')) return;
+    flsRunId++;
+    flsPickerPending = false;
+    clearTimeout(flsPhotoTimer);
     flsPhotoBase64 = dataUrl;
     capturePreview.src = dataUrl;
     capturePreview.style.display = 'block';
@@ -1959,21 +2078,28 @@ function initFoodLogSheet() {
   }
 
   async function runAI() {
+    const myRun = flsRunId;
     try {
       const geminiData = await callGeminiAPI(null, flsPhotoBase64);
+      if (myRun !== flsRunId) return;
       if (geminiData.type === 'image_choices' && geminiData.choices && geminiData.choices.length > 0) {
         // Vždy ukázat 3 možnosti, ze kterých si uživatel vybere tu správnou
         flsChoices = geminiData.choices;
         renderChoices();
         showStage('choices');
-      } else {
+      } else if (Array.isArray(geminiData.items) && geminiData.items.length > 0) {
         // Textový výsledek nebo fallback — rovnou na detail
-        const items = geminiData.items || [];
+        const items = geminiData.items;
         flsItems = attachBaseValues(JSON.parse(JSON.stringify(items)));
         renderDetectedStage();
         showStage('detected');
+      } else {
+        flsItems = [];
+        showToast('AI jídlo nerozpoznala — zkus jinou fotku.');
+        showStage('empty');
       }
     } catch (err) {
+      if (myRun !== flsRunId) return;
       // Losing the photo is the worst outcome: the food is eaten, the moment is
       // gone, and there is nothing to re-shoot. Offline it gets parked and
       // analysed by itself once there is a connection.
@@ -2034,7 +2160,7 @@ function initFoodLogSheet() {
       card.style.animationDelay = `${i * 80}ms`;
       card.innerHTML = `
         <div class="fls-choice-info">
-          <span class="fls-choice-name">${choice.option_name || 'Varianta ' + (i + 1)}</span>
+          <span class="fls-choice-name">${esc(choice.option_name || 'Varianta ' + (i + 1))}</span>
           <span class="fls-choice-sub">${count} ${word}</span>
         </div>
         <div class="fls-choice-right">
@@ -2060,6 +2186,7 @@ function initFoodLogSheet() {
     if (flsItems.length === 0) { showToast('Není co upravovat.'); return; }
 
     setRefineLoading(true);
+    const myRun = flsRunId;
     try {
       const cleanItems = flsItems.map(it => ({
         name: it.name, amount: it.amount,
@@ -2068,7 +2195,8 @@ function initFoodLogSheet() {
       const prompt = `Aktuální rozpoznané položky jídla (JSON): ${JSON.stringify(cleanItems)}. `
         + `Uživatel požaduje tuto úpravu: "${request}". `
         + `Aplikuj změnu, přepočítej hmotnosti i nutriční hodnoty a vrať CELÝ aktualizovaný seznam jako type "text_result".`;
-      const data = await callGeminiAPI(prompt, null);
+      const data = await callGeminiAPI(prompt, flsPhotoBase64);
+      if (myRun !== flsRunId) return;
       const newItems = (Array.isArray(data.items) && data.items.length > 0)
         ? data.items
         : (data.choices && data.choices[0] && Array.isArray(data.choices[0].items) ? data.choices[0].items : []);
@@ -2081,6 +2209,7 @@ function initFoodLogSheet() {
         showToast('Upraveno ✓');
       }
     } catch (err) {
+      if (myRun !== flsRunId) return;
       showToast('Úprava selhala: ' + err.message);
     } finally {
       setRefineLoading(false);
@@ -2098,11 +2227,13 @@ function initFoodLogSheet() {
     }
     choicesRefineInput.disabled = true;
 
+    const myRun = flsRunId;
     try {
       const prompt = `Uživatel vyfotil jídlo a opravuje/upřesňuje, co to ve skutečnosti je: "${correction}". `
         + `Podle fotky a tohoto upřesnění navrhni 3 nejpravděpodobnější varianty jídla s odhadem porcí a nutričních hodnot. `
         + `Vrať je POVINNĚ jako type "image_choices" s polem "choices" (3 možnosti).`;
       const data = await callGeminiAPI(prompt, flsPhotoBase64);
+      if (myRun !== flsRunId) return;
       if (data.type === 'image_choices' && data.choices && data.choices.length > 0) {
         flsChoices = data.choices;
         choicesRefineInput.value = '';
@@ -2117,6 +2248,7 @@ function initFoodLogSheet() {
         showToast('AI nevrátila žádné varianty.');
       }
     } catch (err) {
+      if (myRun !== flsRunId) return;
       showToast('Oprava selhala: ' + err.message);
     } finally {
       choicesRefineInput.disabled = false;
@@ -2173,8 +2305,8 @@ function initFoodLogSheet() {
       div.style.animationDelay = `${i * 90}ms`;
       div.innerHTML = `
         <div class="fls-detected-item-info">
-          <span class="fls-detected-item-name">${item.name}</span>
-          <span class="fls-detected-item-macros">${item.amount} · B ${Math.round(item.protein)} · S ${Math.round(item.carbs)} · T ${Math.round(item.fat)}</span>
+          <span class="fls-detected-item-name">${esc(item.name)}</span>
+          <span class="fls-detected-item-macros">${esc(item.amount)} · B ${Math.round(item.protein)} · S ${Math.round(item.carbs)} · T ${Math.round(item.fat)}</span>
         </div>
         <span class="fls-detected-item-kcal">${Math.round(item.calories)} <span>kcal</span></span>
         <button class="fls-btn-remove" data-i="${i}" type="button">×</button>`;
@@ -2203,11 +2335,14 @@ function initFoodLogSheet() {
         <span class="fls-total-kcal">${Math.round(totKcal)} <span>kcal</span></span>
       </div>`;
 
+    const backBtn = document.getElementById('fls-detected-back');
+    if (backBtn) backBtn.style.display = flsChoices.length ? '' : 'none';
+
     renderMealPicker();
   }
 
   function saveItems() {
-    if (flsItems.length === 0) { closeSheet(); return; }
+    if (flsItems.length === 0) { showToast('Není co uložit — nejdřív vyber nebo vyfoť jídlo.'); return; }
     const todayStr = getActiveDateString();
     if (!appState.logs[todayStr]) appState.logs[todayStr] = [];
     const now = new Date();
@@ -2241,14 +2376,32 @@ function initFoodLogSheet() {
 
   function scheduleEarlyAnalyzing(delayMs) {
     clearTimeout(flsPhotoTimer);
+    const myRun = flsRunId;
     // Show analyzing stage early — covers iOS photo-processing delay so user
     // sees feedback immediately instead of staring at the frozen capture screen.
+    // Nesmí přepnout bez fotky/pickeru: zrušený picker nechá věčný spinner.
     flsPhotoTimer = setTimeout(() => {
+      if (myRun !== flsRunId || !flsPickerPending) return;
+      if (!sheet.classList.contains('open')) return;
+      if (document.hidden) { scheduleEarlyAnalyzing(400); return; }
       if (stageCapture.style.display !== 'none') showStage('analyzing');
     }, delayMs);
   }
 
+  // Návrat fokusu z pickeru bez výběru = zrušení; jinak zůstane analyzing bez fotky.
+  window.addEventListener('focus', () => {
+    if (!flsPickerPending) return;
+    setTimeout(() => {
+      if (!flsPickerPending || flsPhotoBase64) return;
+      flsPickerPending = false;
+      clearTimeout(flsPhotoTimer);
+      resetFileInputs();
+      if (sheet.classList.contains('open')) showStage('capture');
+    }, 350);
+  });
+
   function handleFile(file) {
+    flsPickerPending = false;
     clearTimeout(flsPhotoTimer);
     if (!file || !file.type.startsWith('image/')) {
       // User cancelled or picked non-image — go back to capture stage.
@@ -2264,26 +2417,48 @@ function initFoodLogSheet() {
   btnClose.addEventListener('click', closeSheet);
   shutter.addEventListener('click', () => {
     if (captureFromLiveVideo()) return;
+    camInput.value = '';
+    flsPickerPending = true;
     camInput.click();
     scheduleEarlyAnalyzing(400);
   });
-  btnGallery.addEventListener('click', () => { galInput.click(); scheduleEarlyAnalyzing(1200); });
+  btnGallery.addEventListener('click', () => {
+    galInput.value = '';
+    flsPickerPending = true;
+    galInput.click();
+    scheduleEarlyAnalyzing(1200);
+  });
   btnBarcode.addEventListener('click', () => {
+    const cat = flsPresetCategory || flsPickedCategory;
     closeSheet();
+    if (cat) {
+      const catSelect = document.getElementById('input-food-category');
+      if (catSelect && Array.from(catSelect.options).some(o => o.value === cat)) catSelect.value = cat;
+    }
     document.getElementById('btn-wizard-scan-barcode')?.click();
   });
-  camInput.addEventListener('change', e => handleFile(e.target.files[0]));
-  galInput.addEventListener('change', e => handleFile(e.target.files[0]));
+  camInput.addEventListener('change', e => { const f = e.target.files[0]; handleFile(f); e.target.value = ''; });
+  galInput.addEventListener('change', e => { const f = e.target.files[0]; handleFile(f); e.target.value = ''; });
   document.getElementById('fls-btn-save').addEventListener('click', saveItems);
 
-  choicesRetake.addEventListener('click', () => {
-    flsPhotoBase64 = null;
-    flsChoices = [];
-    capturePreview.style.display = 'none';
-    vfPlaceholder.style.display = '';
-    showStage('capture');
-    startFlsCamera();
+  const analyzingCancel = document.getElementById('fls-analyzing-cancel');
+  if (analyzingCancel) analyzingCancel.addEventListener('click', cancelAnalyzing);
+
+  const emptyRetake = document.getElementById('fls-empty-retake');
+  if (emptyRetake) emptyRetake.addEventListener('click', retakeToCapture);
+  const emptyClose = document.getElementById('fls-empty-close');
+  if (emptyClose) emptyClose.addEventListener('click', closeSheet);
+
+  const detectedRetake = document.getElementById('fls-detected-retake');
+  if (detectedRetake) detectedRetake.addEventListener('click', retakeToCapture);
+  const detectedBack = document.getElementById('fls-detected-back');
+  if (detectedBack) detectedBack.addEventListener('click', () => {
+    if (!flsChoices.length) return;
+    renderChoices();
+    showStage('choices');
   });
+
+  choicesRetake.addEventListener('click', retakeToCapture);
 
   if (choicesRefineBtn && choicesRefineInput) {
     choicesRefineBtn.addEventListener('click', refineChoicesWithAI);
@@ -3008,14 +3183,34 @@ Pokud rozpoznané jídlo odpovídá některému z těchto známých jídel uživ
 
   // Route through the backend proxy so the API key stays server-side.
   const session = getSession();
-  const response = await fetch(apiUrl('/api/gemini'), {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${session ? session.token : ''}`
-    },
-    body: JSON.stringify(payload)
-  });
+  const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 30000;
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
+  const externalSignal = options.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+  let response;
+  try {
+    response = await fetch(apiUrl('/api/gemini'), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${session ? session.token : ''}`
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal
+    });
+  } catch (err) {
+    if (timedOut) throw new Error('AI neodpověděla včas (timeout)');
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
+  }
 
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
@@ -3625,12 +3820,12 @@ async function syncToCloud() {
     if (resp.status === 401) { handleExpiredSession(); return; }
     if (!resp.ok) throw new Error('sync HTTP ' + resp.status);
     appState.planSavedAt = dataToSync.planSavedAt;
-    syncPending = false;
+    setSyncPending(false);
     localStorage.setItem('fitai_state', JSON.stringify(appState)); // no re-sync loop
   } catch (err) {
     // Offline or the request failed. Nothing is lost — it is all still in
     // localStorage — but it has to be pushed again once there is a connection.
-    syncPending = true;
+    setSyncPending(true, session.username);
     console.error('Cloud sync error:', err);
   }
 }
@@ -3638,11 +3833,31 @@ async function syncToCloud() {
 // A save made offline used to sit in localStorage forever: syncToCloud only
 // ever ran off the next saveState, so if the user just closed the app after
 // their last set, the cloud never heard about it.
+// Příznak (i s majitelem) se ukládá do localStorage, aby přežil i zavření
+// appky. Jméno uživatele je v něm proto, že po odhlášení/přihlášení jiného
+// účtu by se jinak lokální stav předchozího uživatele nahrál cizímu účtu.
 let syncPending = false;
+try { syncPending = localStorage.getItem('fitai_sync_pending') === '1' || (localStorage.getItem('fitai_sync_pending') || '').startsWith('1:'); } catch (_) {}
+
+function setSyncPending(v, username) {
+  syncPending = !!v;
+  try {
+    if (v) localStorage.setItem('fitai_sync_pending', username ? '1:' + username : '1');
+    else localStorage.removeItem('fitai_sync_pending');
+  } catch (_) {}
+}
 
 function flushPendingSync() {
   if (!syncPending) return;
-  if (!getSession() || isLocalDev()) return;
+  const session = getSession();
+  if (!session || isLocalDev()) return;
+  try {
+    const raw = localStorage.getItem('fitai_sync_pending') || '';
+    if (raw.startsWith('1:') && raw.slice(2) !== session.username) {
+      setSyncPending(false);
+      return;
+    }
+  } catch (_) {}
   return syncToCloud();
 }
 
@@ -3763,6 +3978,11 @@ async function syncFromCloud(opts) {
   const session = getSession();
   if (!session) return;
   if (isLocalDev()) return; // localhost nemá API — jen lokální stav
+
+  // Nejdřív pushnout lokálně pending změny, teprve pak pull — jinak by pull
+  // mohl přepsat lokální stav, který cloud ještě nikdy neviděl. Pokrývá i
+  // start appky (init volá syncFromCloud přímo), ne jen catch-up po offline.
+  await flushPendingSync();
 
   try {
     const resp = await fetch(apiUrl('/api/sync'), {
@@ -4211,7 +4431,7 @@ function resetManualFoodForm() {
 }
 
 async function fetchProductByBarcode(barcode) {
-  const url = `/api/barcode?code=${barcode}`;
+  const url = `/api/barcode?code=${encodeURIComponent(barcode)}`;
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`Chyba sítě při dotazu do databáze (${response.status})`);
@@ -4312,6 +4532,14 @@ function startBarcodeScanner() {
 
   const manualInput = document.getElementById('input-manual-barcode');
   if (manualInput) manualInput.value = '';
+
+  if (typeof Html5Qrcode === 'undefined') {
+    if (errorEl) {
+      errorEl.innerText = 'Skener čárových kódů není dostupný — zadej kód ručně.';
+      errorEl.style.display = 'block';
+    }
+    return;
+  }
 
   // Povolit zpracování prvního naskenovaného kódu v této relaci skeneru
   barcodeScanHandled = false;
@@ -9884,10 +10112,23 @@ function togglePauseSession() {
   if (s.pausedAt) {
     s.pausedTotal = (s.pausedTotal || 0) + (Date.now() - s.pausedAt);
     s.pausedAt = null;
+    if (s.restPausedMs != null) {
+      if (s.restPausedMs > 0) {
+        s.restEndsAt = Date.now() + s.restPausedMs;
+        armRestAudio(s.restEndsAt);
+      }
+      s.restPausedMs = null;
+    }
   } else {
+    if (s.restEndsAt) {
+      s.restPausedMs = Math.max(0, s.restEndsAt - Date.now());
+      s.restEndsAt = null;
+      armRestAudio(null);
+    }
     s.pausedAt = Date.now();
   }
   saveState();
+  syncWorkoutLiveActivity();
   renderSession();
 }
 
@@ -9962,7 +10203,11 @@ function renderSessionClock() {
 
   const rest = document.getElementById('ses-rest');
   if (!rest) return;
-  if (s.restEndsAt) {
+  if (s.pausedAt && s.restPausedMs != null) {
+    rest.style.display = s.restPausedMs > 0 ? 'flex' : 'none';
+    const el = document.getElementById('ses-rest-num');
+    if (el && s.restPausedMs > 0) el.textContent = Math.ceil(s.restPausedMs / 1000) + 's';
+  } else if (s.restEndsAt) {
     const left = s.restEndsAt - Date.now();
     if (left <= 0) {
       s.restEndsAt = null;
@@ -9982,8 +10227,9 @@ function renderSessionClock() {
   }
 }
 
-function getExerciseBestPR(name) {
-  const hist = getExerciseHistory(name);
+function getExerciseBestPR(name, beforeDate) {
+  const limit = beforeDate || getTodayDateString();
+  const hist = getExerciseHistory(name).filter((sess) => sess.date < limit);
   let best = null;
   hist.forEach((sess) => {
     const top = sessionTopSet(sess);
@@ -10010,6 +10256,7 @@ function moveSessionExerciseTo(fromIdx, toIdx) {
   syncSessionToPlan();
   sessionEditingSet = -1;
   saveState();
+  syncWorkoutLiveActivity();
   buzz(25);
   renderSession();
 }
@@ -10036,8 +10283,23 @@ function renderSession() {
     document.getElementById('ses-top-add').addEventListener('click', () => openExerciseEditor(-1));
     document.getElementById('ses-pause').addEventListener('click', togglePauseSession);
     document.getElementById('ses-close').addEventListener('click', () => {
-      if (confirm('Nechat trénink běžet na pozadí?')) { closeSessionOverlay(); return; }
-      finishWorkoutSession();
+      const sheet = document.getElementById('ses-sheet');
+      if (!sheet) { closeSessionOverlay(); return; }
+      sheet.innerHTML = `
+        <div class="ses-sheet-back" data-close-sheet="1"></div>
+        <div class="ses-sheet-card ses-close-card">
+          <div class="ses-sheet-head"><span>Zavřít trénink?</span></div>
+          <div class="ses-close-options">
+            <button class="ses-action" id="ses-close-stay" type="button">Zůstat</button>
+            <button class="ses-action" id="ses-close-bg" type="button">Nechat běžet na pozadí</button>
+            <button class="ses-action primary danger" id="ses-close-finish" type="button">Ukončit trénink</button>
+          </div>
+        </div>`;
+      sheet.style.display = 'block';
+      sheet.querySelector('[data-close-sheet]').addEventListener('click', closeSessionSheet);
+      document.getElementById('ses-close-stay').addEventListener('click', closeSessionSheet);
+      document.getElementById('ses-close-bg').addEventListener('click', () => { closeSessionSheet(); closeSessionOverlay(); });
+      document.getElementById('ses-close-finish').addEventListener('click', () => { closeSessionSheet(); finishWorkoutSession(); });
     });
   }
 
@@ -10046,7 +10308,7 @@ function renderSession() {
 
   const last = getLastExerciseSession(ex.name, s.date);
   const lastTop = sessionTopSet(last);
-  const bestPR = getExerciseBestPR(ex.name) || sessionTopSet({ sets: ex.sets }) || lastTop;
+  const bestPR = getExerciseBestPR(ex.name, s.date);
   const prev = ex.sets.length ? ex.sets[ex.sets.length - 1] : (last && last.sets[ex.sets.length]) || lastTop;
   const exHistCount = getExerciseHistory(ex.name).length;
   const knownExercisesCount = getAllKnownExercises().length;
@@ -10086,7 +10348,7 @@ function renderSession() {
       ${s.exercises.map((itemEx, idx) => {
         const isCurrent = idx === s.idx;
         const itemLast = getLastExerciseSession(itemEx.name, s.date);
-        const itemPR = getExerciseBestPR(itemEx.name) || sessionTopSet(itemLast);
+        const itemPR = getExerciseBestPR(itemEx.name, s.date);
         const itemPrev = itemEx.sets.length
           ? itemEx.sets[itemEx.sets.length - 1]
           : (itemLast && itemLast.sets[itemEx.sets.length]) || sessionTopSet(itemLast);
@@ -10117,6 +10379,7 @@ function renderSession() {
                 <input class="wk-pill-field ses-edit-r" type="number" inputmode="numeric" step="1" min="0" placeholder="op." value="${x.r}">
                 <div class="wk-set-edit-actions">
                   <button class="wk-set-done active" data-save-set="${i}" type="button" aria-label="Uložit">✓</button>
+                  <button class="wk-set-cancel" data-cancel-set="${i}" type="button" aria-label="Zrušit editaci">↩</button>
                   <button class="wk-set-del" data-del-set="${i}" type="button" aria-label="Smazat">✕</button>
                 </div>
               </div>
@@ -10172,6 +10435,12 @@ function renderSession() {
   if (exHistBtn) exHistBtn.addEventListener('click', () => openExerciseDetail(ex.name));
   const add = document.getElementById('ses-add');
   if (add) add.addEventListener('click', logSessionSet);
+  ['ses-w', 'ses-r'].forEach((id) => {
+    const inp = document.getElementById(id);
+    if (inp) inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); logSessionSet(); }
+    });
+  });
 
   // Accordion row selection
   body.querySelectorAll('[data-select-ex]').forEach((headEl) => {
@@ -10190,6 +10459,8 @@ function renderSession() {
       buzz(15);
       syncWorkoutLiveActivity();
       renderSession();
+      const activeRow = document.querySelector('.wk-ex-item.active');
+      if (activeRow) activeRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
   });
 
@@ -10249,6 +10520,9 @@ function renderSession() {
   body.querySelectorAll('[data-edit-set]').forEach((el) => {
     el.addEventListener('click', () => { sessionEditingSet = Number(el.dataset.editSet); renderSession(); });
   });
+  body.querySelectorAll('[data-cancel-set]').forEach((el) => {
+    el.addEventListener('click', () => { sessionEditingSet = -1; renderSession(); });
+  });
   body.querySelectorAll('[data-save-set]').forEach((el) => {
     el.addEventListener('click', () => saveEditedSet(Number(el.dataset.saveSet)));
   });
@@ -10260,6 +10534,7 @@ function renderSession() {
     const cur = getSession_();
     if (cur) {
       cur.restEndsAt = null;
+      cur.restPausedMs = null;
       saveState();
       armRestAudio(null);
       syncWorkoutLiveActivity();
@@ -10294,6 +10569,7 @@ function deleteSessionSet(i) {
   const s = getSession_();
   const ex = sessionCurrentExercise();
   if (!s || !ex || !ex.sets[i]) return;
+  if (!confirm('Smazat tuto sérii?')) return;
   ex.sets.splice(i, 1);
   sessionEditingSet = -1;
   logExerciseSession(ex.name, s.date, ex.sets.map((x) => ({ w: x.w, r: x.r })));
@@ -10448,7 +10724,18 @@ function saveExerciseEditor(i) {
   } else {
     const ex = s.exercises[i];
     if (!ex) return;
-    ex.name = name.slice(0, 80);
+    const oldName = ex.name;
+    const newName = name.slice(0, 80);
+    if (oldName && newName !== oldName) {
+      const oldToday = getSessionForDate(oldName, s.date);
+      if (oldToday && Array.isArray(oldToday.sets) && oldToday.sets.length) {
+        const newToday = getSessionForDate(newName, s.date);
+        const moved = [...((newToday && newToday.sets) || []), ...oldToday.sets.map((x) => ({ w: x.w, r: x.r }))];
+        logExerciseSession(newName, s.date, moved);
+        logExerciseSession(oldName, s.date, []);
+      }
+    }
+    ex.name = newName;
     ex.targetSets = sets;
     ex.targetReps = reps;
     ex.restSec = rest;
@@ -10458,6 +10745,7 @@ function saveExerciseEditor(i) {
   syncSessionToPlan();
   sessionEditingSet = -1;
   saveState();
+  syncWorkoutLiveActivity();
   buzz(30);
   closeSessionSheet();
   renderSession();
@@ -10478,6 +10766,7 @@ function reorderSessionExercise(i, delta) {
   syncSessionToPlan();
   sessionEditingSet = -1;
   saveState();
+  syncWorkoutLiveActivity();
   renderSession();
 }
 
@@ -10494,9 +10783,11 @@ function removeSessionExercise(i) {
   s.exercises.splice(i, 1);
   if (s.idx >= s.exercises.length) s.idx = s.exercises.length - 1;
   else if (s.idx > i) s.idx--;
+  logExerciseSession(ex.name, s.date, []);
   syncSessionToPlan();
   sessionEditingSet = -1;
   saveState();
+  syncWorkoutLiveActivity();
   closeSessionSheet();
   renderSession();
   showToast('Cvik smazán');
@@ -10581,6 +10872,8 @@ function moveExercise(delta) {
   saveState();
   syncWorkoutLiveActivity();
   renderSession();
+  const activeRow = document.querySelector('.wk-ex-item.active');
+  if (activeRow) activeRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   pingSessionCoach('exercise_change');
 }
 
@@ -10588,6 +10881,8 @@ function logSessionSet() {
   const s = getSession_();
   const ex = sessionCurrentExercise();
   if (!s || !ex) return;
+  if (s.pausedAt) { showToast('Trénink je pozastavený — klepni na čas pro pokračování'); return; }
+  const wasTyping = document.activeElement && (document.activeElement.id === 'ses-w' || document.activeElement.id === 'ses-r');
   const w = parseFloat(String(document.getElementById('ses-w').value).replace(',', '.'));
   const r = parseInt(document.getElementById('ses-r').value, 10);
   if (!(w > 0) || !(r > 0)) { showToast('Vyplň váhu i opakování'); return; }
@@ -10601,6 +10896,10 @@ function logSessionSet() {
   armRestAudio(s.restEndsAt);
   syncWorkoutLiveActivity();
   renderSession();
+  if (wasTyping) {
+    const nextW = document.getElementById('ses-w');
+    if (nextW) nextW.focus({ preventScroll: true });
+  }
   pingSessionCoach('set_logged');
 }
 
