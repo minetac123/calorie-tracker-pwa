@@ -2437,6 +2437,41 @@ function initFoodLogSheet() {
     }
     document.getElementById('btn-wizard-scan-barcode')?.click();
   });
+
+  const btnLidar = document.getElementById('fls-btn-lidar');
+  const lidarPlugin = window.Capacitor?.Plugins?.NativeLidar || window.Capacitor?.Plugins?.NativeLidarPlugin;
+  if (lidarPlugin && btnLidar) {
+    btnLidar.style.display = 'inline-flex';
+    btnLidar.addEventListener('click', async () => {
+      try {
+        showToast("Spouštím LiDAR 3D skener objemu...");
+        const res = await lidarPlugin.scanVolume();
+        const volumeMl = res.volumeMl || 300;
+        const foodDesc = res.foodDescription || "Talíř s jídlem";
+
+        stopFlsCamera();
+        showStage('analyzing');
+        const currentRun = ++flsRunId;
+
+        const prompt = `Zde je nativní LiDAR 3D sken porce jídla z iPhone:\n- Detekovaný objekt / popis: ${foodDesc}\n- Naměřený přesný objem: ${volumeMl} ml.\n\nSpočti přesný rozpis kalorií, bílkovin, sacharidů a tuků pro toto jídlo o objemu ${volumeMl} ml. Vrať standardní JSON strukturu pro analýzu jídla.`;
+
+        const aiData = await callGeminiAPI(prompt, null);
+        if (currentRun !== flsRunId) return;
+
+        if (aiData && aiData.items && aiData.items.length > 0) {
+          flsItems = aiData.items;
+          renderFlsDetected(aiData);
+          showStage('detected');
+        } else {
+          showStage('empty');
+        }
+      } catch (err) {
+        console.error("LiDAR scan error:", err);
+        showToast("LiDAR sken zrušen nebo nedostupný.");
+        showStage('capture');
+      }
+    });
+  }
   camInput.addEventListener('change', e => { const f = e.target.files[0]; handleFile(f); e.target.value = ''; });
   galInput.addEventListener('change', e => { const f = e.target.files[0]; handleFile(f); e.target.value = ''; });
   document.getElementById('fls-btn-save').addEventListener('click', saveItems);

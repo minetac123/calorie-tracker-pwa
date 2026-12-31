@@ -4,7 +4,17 @@ Tenhle soubor je pro mě (Claude) i pro tebe, kdybys pokračoval v jiném
 nástroji (Antigravity apod.) a nová session nebude mít kontext z chatu.
 Aktualizuju ho průběžně, ne jen na konci.
 
-Poslední update: **2026-12-31**, verze appky **3.1.2** (6agentní audit + opravy: workout, focení, Coach/Nastavení, nativní iOS, data/bezpečnost, výkon/PWA).
+Poslední update: **2026-12-31**, verze appky **3.1.2** (Branch `feature/lidar-sandbox`, přechod na Depříka / DeepSeek v `api/gemini.js`).
+
+### Novinka (2026-12-31) — Nativní iOS LiDAR Volume Scanner Plugin
+- **NativeLidarPlugin & LidarScannerViewController** (`ios/App/App/NativeLidarPlugin.swift`, `NativeLidarPlugin.m`, `LidarScannerViewController.swift`):
+  - Capacitor plugin bridging JS (`NativeLidar.scanVolume()`) to native ARKit scene reconstruction mesh & plane detection.
+  - Detects table planes (`ARPlaneAnchor`) and 3D mesh points above the table surface (`ARMeshAnchor`) to estimate meal volume in milliliters (`volumeMl`) and point cloud summary (`foodDescription`).
+  - Graceful simulator fallback (returns simulated scan data when running in simulator without physical LiDAR hardware).
+- **Wiring & DeepSeek integration** (`index.html`, `app.js`, `scripts/register-native-plugins.js`):
+  - Added `#fls-btn-lidar` button to food logging bottom sheet (`#fls-sheet`).
+  - Invokes `NativeLidarPlugin.scanVolume()`, sending the resulting volume and food description to DeepSeek (Depřík via `callGeminiAPI`) for precise macro breakdown (`volumeMl` + macros).
+  - Added assertion check for `NativeLidarPlugin` in `scripts/register-native-plugins.js`.
 
 ### Novinka (2026-12-31) — Audit 6 subagenty + implementační opravy
 - **Workout**: ✕ už není past (sheet Zůstat/Na pozadí/Ukončit místo `confirm`, kde Cancel ukončoval trénink); pauza zmrazí/posune `restEndsAt`; PR korunka jen z historie před dneškem; rename/smazání uklízí dnešní historii; Enter zapisuje sérii.

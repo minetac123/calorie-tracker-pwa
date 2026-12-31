@@ -32,7 +32,7 @@ console.log('packageClassList:', config.packageClassList);
 // NativeTabBar je pro appku kritický (bez něj ji JS strana nikdy nenajde a
 // nativní tab bar tiše chybí) — radši shodit build tady než vydat appku bez něj.
 // Assert až po úspěšném zápisu: před `cap sync` config nemusí existovat.
-if (!config.packageClassList.includes('NativeTabBarPlugin')) {
-  console.error('NativeTabBarPlugin chybí v packageClassList — registrace pluginů selhala.');
+if (!config.packageClassList.includes('NativeTabBarPlugin') || !config.packageClassList.includes('NativeLidarPlugin')) {
+  console.error('NativeTabBarPlugin nebo NativeLidarPlugin chybí v packageClassList — registrace pluginů selhala.');
   process.exit(1);
 }
